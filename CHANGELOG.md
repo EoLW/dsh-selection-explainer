@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 0.8.4 - 2026-12-03
+
+- Change: the selection now becomes the side chat's **first user message**,
+  seeded through `sidechat.start { sessionId, question }`, instead of being
+  written into the child composer. A quote chip inserted through the composer
+  facade reported success while nothing appeared on screen — that draft is not
+  the one the side-chat view renders, and no third-party plugin can observe it.
+- Removed the composer plumbing (retain/chip/span/setDraft) and its fallbacks:
+  one path that always lands beats five that might silently do nothing. The
+  clipboard remains the only failure fallback.
+- The seeded message is a `>` blockquote of the selection plus a one-line note
+  asking the model to acknowledge it and wait for the real question.
+
 ## 0.8.3 - 2026-12-03
 
 - Fix: the side-chat composer was never found because `sessions.scope()` only

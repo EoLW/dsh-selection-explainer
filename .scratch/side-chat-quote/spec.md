@@ -58,44 +58,24 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 1. 记录选中文本，清空 DOM 选区，关闭选区胶囊。
 2. `service.isTabEnabled('sidechat')` 为 false 时直接失败（`tab-disabled`）——先查再建，避免留下孤儿子会话。
 3. `ctx.layout.openRightbar(false, false)` 确保右栏挂载。
-4. **自己创建子会话**：`POST <service.hostRouteUrl('sidebar/api/sidechat.start')>`，body `{ sessionId, question: '' }`，从 `{ ok, value: { childId } }` 读子会话 id。
-5. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat', meta: { threadId } })`，再 `service.activateTab(tabId, { sessionId })`。带着 `meta` 打开时上游不会再自建，也不会重挂已有线程。
-6. 等**子会话的 composer 就绪**：轮询 `ctx.sessions.scope(childId)` → `ctx.get('conversation').input.for(actx)`，直到 `state.getSnapshot().draftRev` 可读；上限 20 × 100 ms = 2 s。
-7. 插入引用片：`insertReference(chip, { draftRev, start, end })`，span 取草稿末尾（`start = end = draft.length`）。
+4. 取选中文本为 `question`：每行前置 `> ` 的引用块 + `ask.seedNote`（"请先确认收到，等我的提问"）。
+5. **以首问创建子会话**：`POST <service.hostRouteUrl('sidebar/api/sidechat.start')>`，body `{ sessionId, question }`；宿主会先受理边界提示与这条首问，并把线程标题改成 `Side: <question>`；从 `{ ok, value: { childId } }` 读子会话 id。
+6. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat', meta: { threadId } }, { sessionId })`，再 `service.activateTab(tabId, { sessionId })`。带着 `meta` 打开时上游不会再自建。
+7. 返回 `seeded`。
 
-**为什么不再"等上游写回 threadId"（0.8.1 修正）**：`service.getTab()` / `getTabs()` 返回的是**页签类型描述符**，不是已打开页签（上游 `lib/client.js:1708-1711`）。而上游在 `surface`（宿主右侧栏集成）挂载时，`openTab` 与 `updateTab` 都**转发给宿主**、不写自己的 store（`lib/client.js:1859-1871`）——于是"读 store 快照里的 `meta.threadId`"在真实环境里永远读不到，表现为「子会话没有在预期时间内创建」。改由本插件直接建线程后，id 是确定的，不再依赖任何写回。
+**0.8.4 的路线改动（取代 0.8.0–0.8.3 的"写输入框"）**：子会话的 composer 对第三方插件是不可观测的——用 `insertReference` 写它会返回 `true`，但屏幕上什么都不会出现（该草稿并非侧边对话视图渲染的那一份）。`scope()` 只借用已 retain 的会话、`draftRev` 不保证发布、页签 id 也不一定写回 store，这条链路上每一步都踩过坑。改为"以首问建线程"后不再触碰任何输入框：内容是会话消息，页签只是把它显示出来。
 
-**为什么先等 composer（0.8.1 修正）**：子会话要先被页签渲染出来，它的 composer 才存在。之前取不到 composer 就直接写剪贴板，于是"引用没进去、提示也没出现"；现在最多等 2 s，拿到才写。
+代价是**会真的发一条消息**（模型会回一句确认）。原设计（Q22/Q26）想"只放引用、等待发送"，实际是做不到的，故此项被覆盖。
 
-`sidechat.start` 路由不可用时的退路：不带 `meta` 开页签，让上游自建，再按 50 × 100 ms 轮询 store 快照里的 `meta.threadId`（仅当上游用自有 store 渲染时有效）。
-
-引用片形状（对齐上游 `PendingReference`）：
-
-```js
-{ ref: text, label: truncate(text, 40), clipboardText: text }
-```
-
-- `label` 只用选中文本的截断，不做 "引用 N 字" 这类语言相关拼接——它是数据，不是界面文案。
-- **不传 `source`**：留空即走上游默认 `reference`，避免未注册来源导致渲染异常。
-- 不传 `appearance`：不声明"可打开文件"的外观。
-
-### R4 三级降级与分级提示
+### R4 失败与提示分级
 
 | 级别 | 触发 | 动作 | 提示（颜色） |
 |---|---|---|---|
-| 1 | `insertReference` 返回 `true` | — | 「已把选中文本放进侧边对话」（info） |
-| 2 | 返回 false / 抛错（版本陈旧、提交中、无 chip 通道） | `actx.emit('slash/input-insert-text', { text, span })`，并以 `draftRev` 变化确认生效 | 「未能自动带入选中文本，已复制」（warning，黄） |
-| 3 | 2 也失败，或宿主不发布 `draftRev` | `input.setDraft(原草稿 + 文本)` | 同上（warning，黄） |
-| 4 | 3 也失败 | `binding.session.prompt([{type:'text',text}], 'queue')` 作为**第一条用户消息**发进该对话 | 「未能放进输入框，已作为第一条消息发进侧边对话」（warning，黄） |
-| 5 | 4 也失败 / composer 始终没出现 | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」（warning，黄） |
-| 6 | 建页签失败 / 子会话超时 / 页签被禁用 / 取不到选中文本 | 写剪贴板（可选） | 「侧边对话未就绪：<原因>」等（error，红） |
+| 成功 | `sidechat.start` 返回 `childId` 且页签打开 | — | 「已把选中文本放进侧边对话」（info） |
+| 失败 | 建线程失败 / 页签被禁用 / 打开页签抛错 / 取不到选中文本 | 写剪贴板 | 「侧边对话未就绪：<原因>」（error，红） |
 
-**0.8.3 修正**：`sessions.scope()` 的契约是"**借用**已经 retain 的 generation"，没人 retain 时返回 `undefined`——这就是 composer 永远找不到的真正原因。改为先 `sessions.retain(childId, { source: 'controllerOperation' })` 并在 `reference.ready` 后取 `binding.ctx`，写完立刻 `release()`；并新增第 4 级"发送为首条消息"兜底。
-
-**0.8.2 修正**：就绪判据原本要求 `state.getSnapshot().draftRev` 存在，但这版宿主的输入框**不保证**发布 revision——于是"输入框存在"被误判成"输入框从未出现"，每次追问都退到剪贴板。现在就绪只看 composer 是否可取，并新增第 3 级 `setDraft` 纯文本通道覆盖无 revision 的情况。
-
-- **每次追问都必须有提示**：成功也给一条短提示。0.8.0 里 chip 成功是静默的，于是"引用没进去"和"按钮坏了"在用户看来完全一样——这条规则就是为了消灭这种歧义。
-- 颜色只用主题令牌：warning → `--dsw-alias-state-warn-primary`，error → `--dsw-alias-state-error-primary`，info 用默认前景色。
+- **每次追问都必须有提示**：0.8.0 里成功是静默的，于是"没进去"和"按钮坏了"在用户看来完全一样——这条规则为了消灭这种歧义。
+- 颜色只用主题令牌：warning → `--dsw-alias-state-warn-primary`，error → `--dsw-alias-state-error-primary`，info 用默认前景色。（warning 仍保留给"按钮不可用"等非致命状态。）
 - toast 是 `.dsh-se-toast` 浮层，2.6 s 自动消失，**不新增依赖**。
 
 ### R5 零写入边界
