@@ -346,6 +346,19 @@ const retired = '已结束的追问'
     check('sweep: the fresh thread is kept', !calls.archived.some(entry => entry.id === 'c1'))
   }
 
+  // 6e. upstream's remembered side chat is forgotten for the swept thread only
+  {
+    const stale = {
+      old1: { id: 'old1', origin: 'subagent', parentId: 'session-1', displayTitle: 'Side: 旧问题一' },
+    }
+    const { face } = boot({ version: '0.32.1', childId: 'c1', rows: stale })
+    window.localStorage.setItem('dsh-sidebar:v1:sidechat-thread', JSON.stringify({ 'session-1': 'old1', other: 'kept' }))
+    await face.carrySelection('sweep', title, preset, retired)
+    const remembered = JSON.parse(window.localStorage.getItem('dsh-sidebar:v1:sidechat-thread'))
+    check('remembered: swept thread forgotten', remembered['session-1'] === undefined, JSON.stringify(remembered))
+    check('remembered: other sessions untouched', remembered.other === 'kept', JSON.stringify(remembered))
+  }
+
   // 7. the host route refuses -> failed with a timeout, text kept on the clipboard
   {
     const writes = []

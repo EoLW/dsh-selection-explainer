@@ -268,6 +268,8 @@ window.__ModuleLoader__.load({
     const SIDECHAT_MAX_LIFETIME_MS = 30 * 60 * 1000
     /** How often the retention check re-reads the visible side-chat list. */
     const SIDECHAT_RETENTION_MS = 4000
+    /** Upstream's memory of the last side chat per session (its private key). */
+    const REMEMBERED_THREAD_KEY = 'dsh-sidebar:v1:sidechat-thread'
     /** How long one status toast stays on screen. */
     const TOAST_DURATION = 2600
     /** Probe result used before the optional service has ever been inspected. */
@@ -875,6 +877,26 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Drop the retired thread from upstream's "last side chat of this session"
+     * memory. Archiving already removes it from the reattach candidate list, but a
+     * remembered id is the one other way a closed chat could come back.
+     */
+    function forgetRememberedThread(sessionId, threadId) {
+      try {
+        if (typeof window === 'undefined' || window.localStorage === undefined) return
+        const raw = window.localStorage.getItem(REMEMBERED_THREAD_KEY)
+        if (raw === null || raw === undefined) return
+        const map = JSON.parse(raw)
+        if (map === null || typeof map !== 'object' || Array.isArray(map)) return
+        if (map[sessionId] !== threadId) return
+        delete map[sessionId]
+        window.localStorage.setItem(REMEMBERED_THREAD_KEY, JSON.stringify(map))
+      } catch (_noStore) {
+        // Storage refused the write; the archive still went through.
+      }
+    }
+
+    /**
      * Retire every other side chat of this parent session.
      *
      * Retiring only "the one we created last" was not enough: threads left over
@@ -902,6 +924,7 @@ window.__ModuleLoader__.load({
         if (typeof row.displayTitle !== 'string' || !row.displayTitle.startsWith('Side: ')) continue
         if (row.id === keepId) continue
         await archiveThread(ctx, row.id)
+        forgetRememberedThread(sessionId, String(row.id))
         swept += 1
       }
       return swept
@@ -933,6 +956,7 @@ window.__ModuleLoader__.load({
       const threadId = await startSidechatThread(service, sessionId, quoteSeed(text, title, preset))
       if (threadId === '') return giveUp('timeout')
       await archiveThread(ctx, lastThreadId)
+      forgetRememberedThread(sessionId, lastThreadId)
       if (lastThreadHandle !== null) lastThreadHandle.settle()
       lastThreadHandle = null
       lastThreadId = threadId
