@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.8.13 - 2026-12-03
+
+- The seeded thread is renamed **right after creation**, back to the plain title
+  without the `Side: ` prefix the host adds. That prefix is the only thing that
+  makes a thread reattachable by a later "open side chat" — renaming it away at
+  creation time means a closed chat can never come back, whether or not closing
+  is observable (a collapsed rail does not release the tab either).
+- `window.__selectionExplainer.rename` reports the last rename (`id`, `title`,
+  `ok`), so a refused rename is visible instead of silent.
+
 ## 0.8.12 - 2026-12-03
 
 - Retiring a thread now also forgets it in upstream's per-session memory

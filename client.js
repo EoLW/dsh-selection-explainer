@@ -660,6 +660,8 @@ window.__ModuleLoader__.load({
     let archivedThreadTitle = 'Ended side chat'
     /** How many stale side chats the last carry swept away. */
     let lastSwept = 0
+    /** Outcome of the most recent rename attempt, for the debug breadcrumb. */
+    let lastRename = null
     /** Whether the thread has ever been seen in the visible list. */
     let seenListed = false
 
@@ -706,7 +708,8 @@ window.__ModuleLoader__.load({
      * Rename the thread so it stops counting as a side chat.
      * @returns whether the rename landed.
      */
-    async function retitleThread(ctx, threadId) {
+    async function retitleThread(ctx, threadId, nextTitle) {
+      const title = typeof nextTitle === 'string' && nextTitle !== '' ? nextTitle : archivedThreadTitle
       try {
         const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : undefined
         if (sessions === undefined || sessions === null || typeof sessions.retain !== 'function') return false
@@ -714,8 +717,10 @@ window.__ModuleLoader__.load({
         try {
           const binding = await reference.ready
           if (binding === undefined || binding === null || binding.session === undefined) return false
-          const renamed = await binding.session.rename(archivedThreadTitle)
-          return renamed !== null && renamed !== undefined && renamed.ok === true
+          const renamed = await binding.session.rename(title)
+          const ok = renamed !== null && renamed !== undefined && renamed.ok === true
+          lastRename = { id: String(threadId), title: String(title), ok }
+          return ok
         } finally {
           try {
             if (typeof reference.release === 'function') reference.release()
@@ -757,6 +762,7 @@ window.__ModuleLoader__.load({
           archivedCount: archivedIds.length,
           listedAfter,
           swept: lastSwept,
+          rename: lastRename,
         }
       } catch (_noWindow) {
         // Nothing to publish to.
@@ -973,6 +979,11 @@ window.__ModuleLoader__.load({
       }
       lastThreadHandle = watchThread(ctx, threadId)
       lastThreadHandle.arm()
+      // The host prefixes the seeded title with `Side: `, and that prefix is the
+      // only thing that makes a thread reattachable by a later "open side chat".
+      // Renaming it back to the plain seed title keeps the tab readable while
+      // removing the thread from that candidate set for good.
+      await retitleThread(ctx, threadId, title)
       startRetention(ctx, service, sessionId)
       return { outcome: 'seeded' }
     }

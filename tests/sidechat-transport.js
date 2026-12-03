@@ -273,6 +273,9 @@ const retired = '已结束的追问'
     check('seeded: scoped to the parent session', calls.openTab[0].scope.sessionId === 'session-1')
     check('seeded: tab activated', calls.activateTab.length === 1)
     check('seeded: right bar opened', calls.openRightbar === 1)
+    check('seeded: thread renamed away from the Side: prefix',
+      calls.renamed.length === 1 && calls.renamed[0].id === 'child-7' && calls.renamed[0].title === title,
+      JSON.stringify(calls.renamed))
   }
 
   // 5b. a multi-line selection becomes one quoted line per source line; an empty
@@ -291,8 +294,9 @@ const retired = '已结束的追问'
     check('retire: first carry archives nothing', calls.archived.length === 0, JSON.stringify(calls.archived))
     await face.carrySelection('two', title, preset, retired)
     check('retire: previous thread archived', calls.archived.length === 1 && calls.archived[0].id === 'c1', JSON.stringify(calls.archived))
-    check('retire: previous thread retitled first', calls.renamed.length === 1
-      && calls.renamed[0].id === 'c1' && calls.renamed[0].title === retired, JSON.stringify(calls.renamed))
+    const retiredRename = calls.renamed.find(entry => entry.title === retired)
+    check('retire: previous thread retitled first', retiredRename !== undefined && retiredRename.id === 'c1',
+      JSON.stringify(calls.renamed))
     check('retire: asks to stop its activity', calls.archived[0].stop === true)
     check('retire: current thread kept', calls.archived.every(entry => entry.id !== 'c2'))
     check('retire: second tab bound to the new child', calls.openTab[1].seed.meta.threadId === 'c2', JSON.stringify(calls.openTab[1].seed.meta))
