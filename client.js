@@ -261,6 +261,10 @@ window.__ModuleLoader__.load({
     const SIDECHAT_MIN_VERSION = [0, 32, 1]
     /** How long an unavailable side-chat probe stays cached before re-reading. */
     const SIDECHAT_PROBE_TTL = 2000
+    /** How long one close watcher lives before it gives up on its own. */
+    const SIDECHAT_MAX_LIFETIME_MS = 30 * 60 * 1000
+    /** How often the retention check re-reads the visible side-chat list. */
+    const SIDECHAT_RETENTION_MS = 4000
     /** How long one status toast stays on screen. */
     const TOAST_DURATION = 2600
     /** Probe result used before the optional service has ever been inspected. */
@@ -636,13 +640,31 @@ window.__ModuleLoader__.load({
      * only fallback — a carry either lands in the conversation or it does not.
      * @returns `{ outcome, reason }` where outcome is seeded / failed.
      */
-    // The side-chat thread this page last seeded. The host keeps one side-chat tab,
-    // so a second carry replaces the tab's thread — and the previous thread would
-    // otherwise linger as an invisible session. Retiring it keeps at most one.
-    let lastSidechatThread = ''
+    // The thread this page seeded last, plus its retention watcher. The host keeps
+    // one side-chat tab, so a second carry replaces the tab's thread — and the
+    // previous thread would otherwise linger as an invisible session.
+    let lastThreadId = ''
+    let lastThreadHandle = null
+    let retentionTimer = null
+    let retentionCtx = null
+    let retentionService = null
+    let retentionSession = ''
 
-    /** Archive the thread a previous carry left behind, so it stops accumulating. */
-    async function retireThread(ctx, threadId) {
+    /** Keep the periodic retention check running for the current page. */
+    function startRetention(ctx, service, sessionId) {
+      retentionCtx = ctx
+      retentionService = service
+      retentionSession = sessionId
+      if (retentionTimer !== null) return
+      if (typeof window === 'undefined' || typeof window.setInterval !== 'function') return
+      retentionTimer = window.setInterval(() => {
+        if (retentionCtx === null || lastThreadHandle === null) return
+        enforceRetention(retentionCtx, retentionService, retentionSession)
+      }, SIDECHAT_RETENTION_MS)
+    }
+
+    /** Archive one thread so it leaves every list and every context. */
+    async function archiveThread(ctx, threadId) {
       if (threadId === '') return
       try {
         const workspaces = ctx.workspaces
@@ -650,8 +672,114 @@ window.__ModuleLoader__.load({
           await workspaces.archiveSession(threadId, { stopActivity: true })
         }
       } catch (_noArchive) {
-        // Archiving is best effort; the thread is only referenced by its tab.
+        // Archiving is best effort; the thread is then only reachable by its tab.
       }
+    }
+
+    /**
+     * Bookkeeping for one seeded thread: archive it when it is no longer held, no
+     * longer listed, or older than the retention window.
+     * @returns a handle with `arm()` (after the tab opened) and `settle()`.
+     */
+    function watchThread(ctx, threadId) {
+      let mounted = false
+      let closed = false
+      let unsubscribe
+      let timer
+      let source
+      const clear = () => {
+        try {
+          if (typeof unsubscribe === 'function') unsubscribe()
+        } catch (_noUnsubscribe) {
+          // The source is already gone.
+        }
+        try {
+          if (timer !== undefined && typeof window.clearTimeout === 'function') window.clearTimeout(timer)
+        } catch (_noTimer) {
+          // Nothing to clear.
+        }
+      }
+      const drop = () => {
+        if (closed) return
+        closed = true
+        clear()
+        void archiveThread(ctx, threadId)
+      }
+      const poll = () => {
+        if (closed) return
+        let snapshot
+        try {
+          snapshot = source.getSnapshot()
+        } catch (_noSnapshot) {
+          return
+        }
+        const count = snapshot === null || snapshot === undefined ? 0 : Number(snapshot.referenceCount)
+        // Ignore the gap before the tab takes its own reference.
+        if (count > 0) {
+          mounted = true
+          return
+        }
+        if (mounted) drop()
+      }
+      try {
+        if (ctx.sessions !== undefined && ctx.sessions !== null && typeof ctx.sessions.retainInfo === 'function') {
+          source = ctx.sessions.retainInfo(threadId)
+        }
+      } catch (_noInfo) {
+        source = undefined
+      }
+      if (source !== undefined && source !== null && typeof source.getSnapshot === 'function') {
+        try {
+          if (typeof source.subscribe === 'function') unsubscribe = source.subscribe(poll)
+        } catch (_noSubscribe) {
+          unsubscribe = undefined
+        }
+      }
+      try {
+        if (typeof window.setTimeout === 'function') timer = window.setTimeout(drop, SIDECHAT_MAX_LIFETIME_MS)
+      } catch (_noTimer) {
+        timer = undefined
+      }
+      return {
+        arm() {
+          if (source !== undefined && source !== null) poll()
+        },
+        settle() {
+          clear()
+          closed = true
+        },
+        get threadId() { return threadId },
+      }
+    }
+
+    /**
+     * Belt-and-braces: drop the current thread once it is no longer in the visible
+     * side-chat list. Upstream filters archived rows out of that list, so its
+     * "reattach the newest thread" path cannot resurrect a dropped one. Only
+     * consulted while one of our threads is armed for this page.
+     */
+    function enforceRetention(ctx, service, sessionId) {
+      if (lastThreadHandle === null) return
+      const handle = lastThreadHandle
+      let listed = true
+      try {
+        const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
+        const snapshot = list === undefined ? undefined : list.getSnapshot()
+        if (snapshot !== undefined && snapshot !== null && snapshot.byId !== undefined) {
+          listed = Object.values(snapshot.byId).some(row => (
+            row !== null && row !== undefined
+            && row.id === handle.threadId
+            && row.parentSessionId === sessionId
+          ))
+        }
+      } catch (_noList) {
+        listed = true
+      }
+      if (listed) return
+      handle.settle()
+      if (lastThreadHandle === handle) lastThreadHandle = null
+      lastThreadId = ''
+      void archiveThread(ctx, handle.threadId)
     }
 
     async function carryToSidechat(ctx, service, sessionId, text, title, preset) {
@@ -678,8 +806,10 @@ window.__ModuleLoader__.load({
       }
       const threadId = await startSidechatThread(service, sessionId, quoteSeed(text, title, preset))
       if (threadId === '') return giveUp('timeout')
-      await retireThread(ctx, lastSidechatThread)
-      lastSidechatThread = threadId
+      await archiveThread(ctx, lastThreadId)
+      if (lastThreadHandle !== null) lastThreadHandle.settle()
+      lastThreadHandle = null
+      lastThreadId = threadId
       // Same id shape the upstream descriptor mints, so its tab bookkeeping
       // (dedupe, reattach, close) sees an ordinary side chat rather than a stranger.
       const tabId = 'sidechat:' + threadId
@@ -689,6 +819,9 @@ window.__ModuleLoader__.load({
       } catch (error) {
         return giveUp(messageOf(error))
       }
+      lastThreadHandle = watchThread(ctx, threadId)
+      lastThreadHandle.arm()
+      startRetention(ctx, service, sessionId)
       return { outcome: 'seeded' }
     }
 

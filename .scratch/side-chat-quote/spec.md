@@ -63,7 +63,10 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 6. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat', meta: { threadId } }, { sessionId })`，再 `service.activateTab(tabId, { sessionId })`。带着 `meta` 打开时上游不会再自建。
 7. 返回 `seeded`。
 
-**同刻只保留一个追问线程（0.8.7）**：宿主只给一个 sidechat 页签，页签被新线程接管后旧线程既不可见也不会被关闭。因此每次新建前先 `ctx.workspaces.archiveSession(上一条 threadId, { stopActivity: true })`（最佳努力，失败不影响本次），模块内只记最后一个 threadId。
+**同刻只保留一个追问线程（0.8.7）+ 关闭即归档（0.8.8）**：宿主只给一个 sidechat 页签，页签被新线程接管后旧线程既不可见也不会被关闭。三层保证：
+1. 新建前先 `workspaces.archiveSession(上一条 threadId, { stopActivity: true })`；
+2. `sessions.retainInfo` 监视持有者，归零即归档（"最后一个持有者放手 = 页签关闭"）；
+3. 每 4 秒核对 `sessions.list`，线程一旦不在可见列表里就归档——上游的"重挂最新线程"只从该列表里挑，归档即排除，所以关掉的对话不会复活。
 
 **删除的边界**：DSH 无会话删除 API（`sessionPersistence` 仅 create/open/stat/list，`workspaceRegistry` 仅 archiveSession/unarchiveSession），所以"删除"止步于归档：从所有列表与上下文消失，日志留在磁盘。
 

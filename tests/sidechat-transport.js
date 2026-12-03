@@ -19,7 +19,7 @@ function check(name, condition, detail) {
 }
 
 // ---- fakes ------------------------------------------------------------------
-function makeWindow() {
+function makeWindow(intervals) {
   const store = new Map()
   return {
     localStorage: {
@@ -29,8 +29,12 @@ function makeWindow() {
     },
     innerWidth: 1280,
     innerHeight: 900,
-    setTimeout: fn => { fn(); return 0 },
-    clearTimeout: () => {},
+    // Deferred timers, but long guards (the 30-minute watcher) never fire:
+    // a synchronous fake would let the guard cancel the watcher immediately.
+    setTimeout: (fn, ms) => (typeof ms === 'number' && ms >= 5000 ? 0 : setImmediate(fn)),
+    clearTimeout: handle => { if (handle !== undefined && handle !== null && handle !== 0) clearImmediate(handle) },
+    setInterval: fn => { intervals.push(fn); return intervals.length },
+    clearInterval: () => {},
     requestAnimationFrame: () => 0,
     cancelAnimationFrame: () => {},
     addEventListener: () => {},
@@ -76,9 +80,9 @@ const required = id => {
 }
 
 /** Load one fresh copy of the module: top-level bindings must not leak between cases. */
-function loadModule() {
+function loadModule(intervals = []) {
   let mod
-  global.window = makeWindow()
+  global.window = makeWindow(intervals)
   global.document = makeDocument()
   // Node ships a read-only `navigator`; replace the whole binding, not a property.
   Object.defineProperty(globalThis, 'navigator', {
@@ -96,6 +100,7 @@ function loadModule() {
 /** Boot the plugin with one fake context and return the slot face. */
 function boot(options) {
   const calls = { openTab: [], activateTab: [], openRightbar: 0, fetched: [], archived: [] }
+  const intervals = []
   const service = options.service === null ? undefined : {
     version: options.version,
     hostRouteUrl: route => 'http://dsh.local/' + route,
@@ -116,6 +121,35 @@ function boot(options) {
     return { ok: true, json: async () => payload }
   }
 
+  const watchers = []
+  const rows = { byId: {} }
+  const sessions = {
+    list: {
+      getSnapshot: () => ({ byId: rows.byId, projectionsBySession: {} }),
+      subscribe: () => () => {},
+    },
+    retainInfo: id => {
+      let count = 0
+      const listeners = new Set()
+      watchers.push({
+        id: String(id),
+        set: value => {
+          count = value
+          for (const listener of [...listeners]) listener()
+        },
+      })
+      return {
+        getSnapshot: () => ({ referenceCount: count, retainedBy: {} }),
+        subscribe: listener => {
+          listeners.add(listener)
+          return () => { listeners.delete(listener) }
+        },
+      }
+    },
+    scope: () => undefined,
+    binding: () => undefined,
+  }
+
   const ctx = {
     effect: fn => { const dispose = fn(); return typeof dispose === 'function' ? dispose : () => {} },
     locale: { register: () => () => {}, getSnapshot: () => ({ active: 'zh' }) },
@@ -127,24 +161,24 @@ function boot(options) {
       return undefined
     },
     layout: { openRightbar: () => { calls.openRightbar += 1 } },
+    sessions,
     workspaces: {
       archiveSession: (id, archiveOptions) => {
         calls.archived.push({ id: String(id), stop: archiveOptions !== undefined && archiveOptions.stopActivity === true })
         return Promise.resolve()
       },
     },
-    sessions: { scope: () => undefined, binding: () => undefined },
     slots: {
       inject: (owner, register) => register(),
       register: (slotOptions, component) => { ctx.entry = { options: slotOptions, component }; return () => {} },
     },
   }
-  const mod = loadModule()
+  const mod = loadModule(intervals)
   ctx.entry = undefined
   mod.apply(ctx)
   if (ctx.entry === undefined) throw new Error('slot not registered')
   const face = ctx.entry.options.inject('session-1')
-  return { ctx, calls, face, mod }
+  return { ctx, calls, face, mod, watchers, rows, intervals }
 }
 
 const title = '关于这段选中的内容：'
@@ -244,6 +278,36 @@ const preset = '你是术语讲解助手，用简体中文回答。'
     check('retire: asks to stop its activity', calls.archived[0].stop === true)
     check('retire: current thread kept', calls.archived.every(entry => entry.id !== 'c2'))
     check('retire: second tab bound to the new child', calls.openTab[1].seed.meta.threadId === 'c2', JSON.stringify(calls.openTab[1].seed.meta))
+  }
+
+  // 6b. closing the tab releases the last holder -> the thread is archived
+  {
+    const { face, calls, watchers } = boot({ version: '0.32.1', childId: 'c1' })
+    await face.carrySelection('closable', title, preset)
+    check('watch: registered for the child', watchers.length === 1 && watchers[0].id === 'c1',
+      JSON.stringify(watchers.map(entry => entry.id)))
+    watchers[0].set(1)
+    await new Promise(resolve => setImmediate(resolve))
+    check('watch: open tab is left alone', calls.archived.length === 0, JSON.stringify(calls.archived))
+    watchers[0].set(0)
+    await new Promise(resolve => setImmediate(resolve))
+    check('watch: archived once closed', calls.archived.length === 1 && calls.archived[0].id === 'c1',
+      JSON.stringify(calls.archived))
+  }
+
+  // 6c. retention check: a thread that vanishes from the visible list is archived
+  {
+    const { face, calls, intervals, rows } = boot({ version: '0.32.1', childId: 'c1' })
+    await face.carrySelection('listed', title, preset)
+    rows.byId.c1 = { id: 'c1', parentSessionId: 'session-1' }
+    for (const tick of intervals) tick()
+    await new Promise(resolve => setImmediate(resolve))
+    check('retention: a listed thread is kept', calls.archived.length === 0, JSON.stringify(calls.archived))
+    delete rows.byId.c1
+    for (const tick of intervals) tick()
+    await new Promise(resolve => setImmediate(resolve))
+    check('retention: a vanished thread is archived', calls.archived.some(entry => entry.id === 'c1'),
+      JSON.stringify(calls.archived))
   }
 
   // 7. the host route refuses -> failed with a timeout, text kept on the clipboard

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.8.8 - 2026-12-03
+
+- Closing a side chat now really retires its thread. Upstream's close handler
+  does not run when the host owns the right rail, so a closed chat came back with
+  its old transcript. Two public signals cover it: `sessions.retainInfo` archives
+  the thread when its last holder releases, and a 4-second check archives it once
+  it leaves `sessions.list` — upstream filters archived rows out of that list, so
+  its reattach path can no longer find it.
+
 ## 0.8.7 - 2026-12-03
 
 - A second ask now **archives the thread the first one left behind**
