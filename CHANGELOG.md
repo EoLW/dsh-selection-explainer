@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.8.11 - 2026-12-03
+
+- Every ask now **sweeps the older side chats of the same parent**: any
+  `origin: 'subagent'` row whose `parentId` matches and whose title still starts
+  with `Side: ` is retitled and archived, except the one just created. Retiring
+  only the thread this page made was not enough — leftover threads from earlier
+  sessions survive, and upstream's reattach picks the newest `Side: ` row, so a
+  reopened side chat kept landing on an old transcript.
+- The debug global reports `swept` as well.
+
 ## 0.8.10 - 2026-12-03
 
 - Fix: archiving alone did not stop a closed side chat from coming back with its

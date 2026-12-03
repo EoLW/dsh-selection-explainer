@@ -123,6 +123,7 @@ function boot(options) {
 
   const watchers = []
   const rows = { byId: {} }
+  Object.assign(rows.byId, options.rows ?? {})
   const sessions = {
     list: {
       getSnapshot: () => ({ byId: rows.byId, projectionsBySession: {} }),
@@ -325,6 +326,24 @@ const retired = '已结束的追问'
     await new Promise(resolve => setImmediate(resolve))
     check('retention: a vanished thread is archived', calls.archived.some(entry => entry.id === 'c1'),
       JSON.stringify(calls.archived))
+  }
+
+  // 6d. every older side chat of this parent is swept, and nothing else is
+  {
+    const stale = {
+      old1: { id: 'old1', origin: 'subagent', parentId: 'session-1', displayTitle: 'Side: 旧问题一' },
+      old2: { id: 'old2', origin: 'subagent', parentId: 'session-1', displayTitle: '已结束的追问' },
+      other: { id: 'other', origin: 'subagent', parentId: 'session-x', displayTitle: 'Side: 别的会话' },
+      plain: { id: 'plain', origin: 'user', parentId: 'session-1', displayTitle: 'Side: 不是子代理' },
+    }
+    const { face, calls } = boot({ version: '0.32.1', childId: 'c1', rows: stale })
+    await face.carrySelection('sweep', title, preset, retired)
+    check('sweep: stale side chat retired', calls.archived.some(entry => entry.id === 'old1'),
+      JSON.stringify(calls.archived.map(entry => entry.id)))
+    check('sweep: already-retired title skipped', !calls.archived.some(entry => entry.id === 'old2'))
+    check('sweep: another session left alone', !calls.archived.some(entry => entry.id === 'other'))
+    check('sweep: non-subagent row left alone', !calls.archived.some(entry => entry.id === 'plain'))
+    check('sweep: the fresh thread is kept', !calls.archived.some(entry => entry.id === 'c1'))
   }
 
   // 7. the host route refuses -> failed with a timeout, text kept on the clipboard

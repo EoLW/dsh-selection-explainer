@@ -656,6 +656,8 @@ window.__ModuleLoader__.load({
     let lastArchiveError = ''
     /** Title a retired thread gets, so it stops counting as a side chat. */
     let archivedThreadTitle = 'Ended side chat'
+    /** How many stale side chats the last carry swept away. */
+    let lastSwept = 0
     /** Whether the thread has ever been seen in the visible list. */
     let seenListed = false
 
@@ -752,6 +754,7 @@ window.__ModuleLoader__.load({
           archived: archivedIds.includes(String(threadId)),
           archivedCount: archivedIds.length,
           listedAfter,
+          swept: lastSwept,
         }
       } catch (_noWindow) {
         // Nothing to publish to.
@@ -871,6 +874,39 @@ window.__ModuleLoader__.load({
       void archiveThread(ctx, handle.threadId)
     }
 
+    /**
+     * Retire every other side chat of this parent session.
+     *
+     * Retiring only "the one we created last" was not enough: threads left over
+     * from earlier pages survive, and upstream's reattach picks the newest row
+     * whose title still starts with `Side: `. Sweeping them all is what makes a
+     * reopened side chat actually start empty.
+     * @returns how many threads were retired.
+     */
+    async function sweepSideChats(ctx, sessionId, keepId) {
+      let rows
+      try {
+        const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
+        const snapshot = list === undefined ? undefined : list.getSnapshot()
+        rows = snapshot === undefined || snapshot === null || snapshot.byId === undefined
+          ? undefined : Object.values(snapshot.byId)
+      } catch (_noList) {
+        rows = undefined
+      }
+      if (rows === undefined) return 0
+      let swept = 0
+      for (const row of rows) {
+        if (row === null || row === undefined) continue
+        if (row.origin !== 'subagent') continue
+        if (row.parentId !== sessionId) continue
+        if (typeof row.displayTitle !== 'string' || !row.displayTitle.startsWith('Side: ')) continue
+        if (row.id === keepId) continue
+        await archiveThread(ctx, row.id)
+        swept += 1
+      }
+      return swept
+    }
+
     async function carryToSidechat(ctx, service, sessionId, text, title, preset, retiredTitle) {
       if (typeof retiredTitle === 'string' && retiredTitle !== '') archivedThreadTitle = retiredTitle
       // A carry that never lands must still leave the selection recoverable.
@@ -901,6 +937,7 @@ window.__ModuleLoader__.load({
       lastThreadHandle = null
       lastThreadId = threadId
       seenListed = false
+      lastSwept = await sweepSideChats(ctx, sessionId, threadId)
       // Same id shape the upstream descriptor mints, so its tab bookkeeping
       // (dedupe, reattach, close) sees an ordinary side chat rather than a stranger.
       const tabId = 'sidechat:' + threadId
