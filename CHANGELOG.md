@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.8.3 - 2026-12-03
+
+- Fix: the side-chat composer was never found because `sessions.scope()` only
+  *borrows* an already-retained session. The carry now retains the child itself
+  (`sessions.retain`), uses the binding's context, and releases the reference.
+- New final fallback: when no composer channel lands, the selection is sent as
+  the conversation's first user message, so it is still there to continue from.
+  Clipboard stays as the very last resort.
+
 ## 0.8.2 - 2026-12-03
 
 - Fix: the carry fell back to the clipboard every time because it treated a

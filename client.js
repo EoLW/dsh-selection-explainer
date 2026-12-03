@@ -31,6 +31,7 @@ window.__ModuleLoader__.load({
       'ask.unavailable.error': '无法读取侧边对话能力，请重启应用后重试',
       'ask.copied': '未能自动带入选中文本，已复制',
       'ask.clipboard': '未能自动带入选中文本，已保留到剪贴板',
+      'ask.sent': '未能放进输入框，已作为第一条消息发进侧边对话',
       'ask.notReady': '侧边对话未就绪：{reason}',
       'ask.reason.timeout': '子会话没有在预期时间内创建',
       'ask.reason.unknown': '未知原因',
@@ -71,6 +72,7 @@ window.__ModuleLoader__.load({
       'ask.unavailable.error': 'Could not read the side-chat capability; restart the app and retry',
       'ask.copied': 'Could not attach the quote automatically; copied it instead',
       'ask.clipboard': 'Could not attach the quote automatically; it is on the clipboard',
+      'ask.sent': 'Could not reach the composer; sent it as the first message instead',
       'ask.notReady': 'The side chat is not ready: {reason}',
       'ask.reason.timeout': 'the child session did not start in time',
       'ask.reason.unknown': 'unknown reason',
@@ -111,6 +113,7 @@ window.__ModuleLoader__.load({
       'ask.unavailable.error': 'サイドチャットの機能を取得できませんでした。アプリを再起動して再試行してください',
       'ask.copied': '選択したテキストを自動で入れられませんでした。コピーしました',
       'ask.clipboard': '選択したテキストを自動で入れられませんでした。クリップボードに保持しました',
+      'ask.sent': '入力欄に入れられなかったため、最初のメッセージとして送信しました',
       'ask.notReady': 'サイドチャットの準備ができていません：{reason}',
       'ask.reason.timeout': '子セッションが時間内に作成されませんでした',
       'ask.reason.unknown': '不明な理由',
@@ -663,38 +666,111 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The composer of one Session, or null while that view is not mounted yet.
-     * `draftRev` is deliberately NOT required: this host does not always publish
-     * it, and requiring it turned "composer exists" into "composer never exists".
+     * Retain the child Session and wait for its composer.
+     *
+     * `sessions.scope()` only *borrows* an already-retained generation, so it
+     * returns undefined for a Session nobody retained — which is why the composer
+     * never appeared before. Retaining is the documented way to get a context, and
+     * the reference must be released or the Session stays open forever.
+     * `draftRev` is deliberately NOT required: this host does not always publish it.
+     * @returns `{ binding, input, snapshot, release }`, or null on timeout.
      */
-    function composerFor(ctx, sessionId) {
+    async function acquireComposer(ctx, sessionId) {
+      let reference = null
       try {
-        const actx = ctx.sessions === undefined ? undefined : ctx.sessions.scope(sessionId)
-        if (actx === undefined || actx === null) return null
-        const conversation = ctx.get('conversation')
-        if (conversation === undefined || conversation === null) return null
-        const input = conversation.input.for(actx)
-        if (input === undefined || input === null) return null
-        const snapshot = input.state.getSnapshot()
-        if (snapshot === undefined || snapshot === null) return null
-        return { actx, input, snapshot }
-      } catch (_noComposer) {
+        if (ctx.sessions !== undefined && ctx.sessions !== null && typeof ctx.sessions.retain === 'function') {
+          reference = ctx.sessions.retain(sessionId, { source: 'controllerOperation' })
+        }
+      } catch (_noRetain) {
+        reference = null
+      }
+      const release = () => {
+        if (reference === null) return
+        try {
+          if (typeof reference.release === 'function') reference.release()
+        } catch (_releaseFailed) {
+          // Nothing left to do: the reference is already gone.
+        }
+      }
+      let binding = null
+      try {
+        if (reference !== null && reference.ready !== undefined) binding = await reference.ready
+      } catch (_notReady) {
+        binding = null
+      }
+      if (binding === null || binding === undefined) {
+        try {
+          binding = ctx.sessions === undefined ? null : ctx.sessions.binding(sessionId)
+        } catch (_noBinding) {
+          binding = null
+        }
+      }
+      if (binding === null || binding === undefined) {
+        release()
         return null
       }
+      for (let attempt = 0; attempt <= SIDECHAT_COMPOSER_POLLS; attempt += 1) {
+        try {
+          const conversation = ctx.get('conversation')
+          const input = conversation === undefined || conversation === null
+            ? undefined : conversation.input.for(binding.ctx)
+          const snapshot = input === undefined || input === null ? undefined : input.state.getSnapshot()
+          if (input !== undefined && input !== null && snapshot !== undefined && snapshot !== null) {
+            return { binding, input, snapshot, release }
+          }
+        } catch (_noComposer) {
+          // Keep polling: the tab may still be mounting.
+        }
+        if (attempt === SIDECHAT_COMPOSER_POLLS) break
+        await sleep(SIDECHAT_POLL)
+      }
+      release()
+      return null
     }
 
     /**
-     * The tab renders the child Session asynchronously, so its composer is only
-     * addressable once that view has mounted. Writing before then silently lands
-     * in a draft nothing is showing.
-     * @returns the composer and its first readable snapshot, or null on timeout.
+     * The three in-composer channels, in order of fidelity: quote chip, span
+     * event (keeps existing chips), plain draft write. Synchronous, so the caller
+     * can release its Session reference in one place.
+     * @returns `{ outcome }` when a channel landed, otherwise null.
      */
-    async function waitForComposer(ctx, sessionId) {
-      for (let attempt = 0; attempt <= SIDECHAT_COMPOSER_POLLS; attempt += 1) {
-        const composer = composerFor(ctx, sessionId)
-        if (composer !== null) return composer
-        if (attempt === SIDECHAT_COMPOSER_POLLS) break
-        await sleep(SIDECHAT_POLL)
+    function writeThrough(input, actx, snapshot, text) {
+      const draft = typeof snapshot.draft === 'string' ? snapshot.draft : ''
+      const at = draft.length
+      const span = { draftRev: snapshot.draftRev, start: at, end: at }
+      const busy = snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting'
+      try {
+        if (!busy && snapshot.draftRev !== undefined && typeof input.insertReference === 'function') {
+          const applied = input.insertReference(
+            { ref: text, label: truncate(text, 40), clipboardText: text },
+            span,
+          )
+          if (applied === true) return { outcome: 'chip' }
+        }
+      } catch (_chipRefused) {
+        // Fall through to the plain-text channels.
+      }
+      try {
+        if (typeof actx.emit === 'function' && snapshot.draftRev !== undefined) {
+          actx.emit('slash/input-insert-text', { text: leadFor(draft) + text, span })
+          const after = input.state.getSnapshot()
+          if (after !== undefined && after !== null && after.draftRev !== span.draftRev) {
+            return { outcome: 'text' }
+          }
+        }
+      } catch (_spanRefused) {
+        // Fall through to the plain draft write.
+      }
+      try {
+        if (!busy && typeof input.setDraft === 'function') {
+          input.setDraft(appendDraft(draft, text))
+          const after = input.state.getSnapshot()
+          const next = after === undefined || after === null || typeof after.draft !== 'string'
+            ? draft : after.draft
+          if (next !== draft) return { outcome: 'text' }
+        }
+      } catch (_draftRefused) {
+        // Fall through to the caller's own fallbacks.
       }
       return null
     }
@@ -764,50 +840,29 @@ window.__ModuleLoader__.load({
         threadId = await waitForThread(service, tabId)
         if (threadId === '') return giveUp('timeout')
       }
-      const composer = await waitForComposer(ctx, threadId)
+      const composer = await acquireComposer(ctx, threadId)
       if (composer === null) return giveUp('composer')
-      const { actx, input } = composer
-      const snapshot = composer.snapshot
-      const draft = typeof snapshot.draft === 'string' ? snapshot.draft : ''
-      const at = draft.length
-      const span = { draftRev: snapshot.draftRev, start: at, end: at }
-      const busy = snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting'
-      // 1. Quote chip — the only form the composer renders as a chip.
+      let result = null
       try {
-        if (!busy && snapshot.draftRev !== undefined && typeof input.insertReference === 'function') {
-          const applied = input.insertReference(
-            { ref: text, label: truncate(text, 40), clipboardText: text },
-            span,
-          )
-          if (applied === true) return { outcome: 'chip' }
-        }
-      } catch (_chipRefused) {
-        // Fall through to the plain-text channels.
-      }
-      // 2. Span event — preserves any chips already sitting in the draft.
-      try {
-        if (typeof actx.emit === 'function' && snapshot.draftRev !== undefined) {
-          actx.emit('slash/input-insert-text', { text: leadFor(draft) + text, span })
-          const after = input.state.getSnapshot()
-          if (after !== undefined && after !== null && after.draftRev !== span.draftRev) {
-            return { outcome: 'text' }
+        result = writeThrough(composer.input, composer.binding.ctx, composer.snapshot, text)
+        if (result === null) {
+          // Last resort that still puts the text where the user can see it: send
+          // it as the conversation's first user message. It costs one answer, but
+          // losing the selection is worse.
+          try {
+            const session = composer.binding.session
+            if (session !== undefined && session !== null && typeof session.prompt === 'function') {
+              const sent = await session.prompt([{ type: 'text', text }], 'queue')
+              if (sent !== null && sent !== undefined && sent.ok === true) result = { outcome: 'sent' }
+            }
+          } catch (_promptRefused) {
+            result = null
           }
         }
-      } catch (_spanRefused) {
-        // Fall through to the plain draft write.
+      } finally {
+        composer.release()
       }
-      // 3. Plain draft write — the only channel this host always publishes.
-      try {
-        if (!busy && typeof input.setDraft === 'function') {
-          input.setDraft(appendDraft(draft, text))
-          const after = input.state.getSnapshot()
-          const next = after === undefined || after === null || typeof after.draft !== 'string'
-            ? draft : after.draft
-          if (next !== draft) return { outcome: 'text' }
-        }
-      } catch (_draftRefused) {
-        // Fall through to the clipboard.
-      }
+      if (result !== null) return result
       if (await writeClipboard(text)) return { outcome: 'clipboard' }
       return { outcome: 'failed', reason: 'composer' }
     }
@@ -1076,6 +1131,10 @@ window.__ModuleLoader__.load({
         }
         if (result.outcome === 'clipboard') {
           setToast({ text: t('ask.clipboard'), severity: 'warning' })
+          return
+        }
+        if (result.outcome === 'sent') {
+          setToast({ text: t('ask.sent'), severity: 'warning' })
           return
         }
         const reason = typeof result.reason === 'string' && result.reason !== ''

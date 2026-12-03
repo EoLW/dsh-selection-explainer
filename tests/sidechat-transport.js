@@ -96,7 +96,7 @@ function loadModule() {
 
 /** Boot the plugin with one fake context and return the slot face. */
 function boot(options) {
-  const calls = { openTab: [], activateTab: [], openRightbar: 0, emitted: [], inserted: [], fetched: [] }
+  const calls = { openTab: [], activateTab: [], openRightbar: 0, emitted: [], inserted: [], fetched: [], retained: [], released: 0, prompted: [] }
   const tabs = []
   const thread = { id: '' }
   let polls = 0
@@ -127,6 +127,16 @@ function boot(options) {
     },
   }
   const conversation = { input: { for: () => (options.noComposer === true ? undefined : input) } }
+  const binding = {
+    ctx: actx,
+    session: {
+      prompt: async content => {
+        calls.prompted.push(content)
+        if (options.promptOk === false) return { ok: false }
+        return { ok: true, value: { accepted: true } }
+      },
+    },
+  }
 
   const service = options.service === null ? undefined : {
     version: options.version,
@@ -169,8 +179,17 @@ function boot(options) {
     },
     layout: { openRightbar: () => { calls.openRightbar += 1 } },
     sessions: {
+      retain: id => {
+        if (options.retainFails === true) throw new Error('retain refused')
+        const known = id === thread.id || (childId !== '' && id === childId)
+        calls.retained.push(String(id))
+        return {
+          ready: Promise.resolve(known ? binding : undefined),
+          release: () => { calls.released += 1 },
+        }
+      },
+      binding: id => (id === thread.id || (childId !== '' && id === childId) ? binding : undefined),
       scope: id => (id === thread.id || (childId !== '' && id === childId) ? actx : undefined),
-      binding: () => undefined,
     },
     slots: {
       inject: (owner, register) => register(),
@@ -268,6 +287,8 @@ function boot(options) {
     check('chip: no appearance field', inserted.chip.appearance === undefined)
     check('chip: appended at the draft end', inserted.span.start === 5 && inserted.span.end === 5, JSON.stringify(inserted.span))
     check('chip: nothing emitted', calls.emitted.length === 0)
+    check('chip: child session retained', calls.retained.length === 1 && calls.retained[0] === 'child-7', JSON.stringify(calls.retained))
+    check('chip: reference released', calls.released === 1, String(calls.released))
   }
 
   // 6. chip refused -> plain text into the same composer
@@ -298,11 +319,27 @@ function boot(options) {
   // 7. chip and text both refused -> clipboard
   {
     const writes = []
-    const { face } = boot({ version: '0.32.1', childId: 'child-7', chipResult: false, emitThrows: true, draftThrows: true })
+    const { face } = boot({ version: '0.32.1', childId: 'child-7', chipResult: false, emitThrows: true, draftThrows: true, promptOk: false })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
     const result = await face.carrySelection('keep me')
     check('clipboard: outcome', result.outcome === 'clipboard', JSON.stringify(result))
     check('clipboard: exact text', writes[0] === 'keep me', String(writes[0]))
+  }
+
+  // 7b. every composer channel refuses -> send it as the first user message
+  {
+    const { face, calls } = boot({
+      version: '0.32.1',
+      childId: 'child-7',
+      chipResult: false,
+      emitThrows: true,
+      draftThrows: true,
+    })
+    const result = await face.carrySelection('send me')
+    check('sent: outcome', result.outcome === 'sent', JSON.stringify(result))
+    check('sent: one prompt', calls.prompted.length === 1, String(calls.prompted.length))
+    check('sent: carries the selection', calls.prompted[0][0].text === 'send me', JSON.stringify(calls.prompted[0]))
+    check('sent: reference released', calls.released === 1)
   }
 
   // 8. the host route refuses and the tab never binds -> timeout, text kept safe
@@ -368,7 +405,7 @@ function boot(options) {
   for (const key of [
     'action.ask', 'action.askTitle',
     'ask.unavailable.missing', 'ask.unavailable.outdated', 'ask.unavailable.error',
-    'ask.copied', 'ask.clipboard', 'ask.notReady', 'ask.done', 'ask.noSelection',
+    'ask.copied', 'ask.clipboard', 'ask.notReady', 'ask.done', 'ask.noSelection', 'ask.sent',
     'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled', 'ask.reason.noComposer',
   ]) {
     const hits = source.split("'" + key + "':").length - 1

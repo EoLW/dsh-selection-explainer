@@ -86,8 +86,11 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 | 1 | `insertReference` 返回 `true` | — | 「已把选中文本放进侧边对话」（info） |
 | 2 | 返回 false / 抛错（版本陈旧、提交中、无 chip 通道） | `actx.emit('slash/input-insert-text', { text, span })`，并以 `draftRev` 变化确认生效 | 「未能自动带入选中文本，已复制」（warning，黄） |
 | 3 | 2 也失败，或宿主不发布 `draftRev` | `input.setDraft(原草稿 + 文本)` | 同上（warning，黄） |
-| 4 | 3 也失败 / composer 超时 | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」（warning，黄） |
-| 5 | 建页签失败 / 子会话超时 / 页签被禁用 / composer 始终没出现 / 取不到选中文本 | 写剪贴板（可选） | 「侧边对话未就绪：<原因>」等（error，红） |
+| 4 | 3 也失败 | `binding.session.prompt([{type:'text',text}], 'queue')` 作为**第一条用户消息**发进该对话 | 「未能放进输入框，已作为第一条消息发进侧边对话」（warning，黄） |
+| 5 | 4 也失败 / composer 始终没出现 | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」（warning，黄） |
+| 6 | 建页签失败 / 子会话超时 / 页签被禁用 / 取不到选中文本 | 写剪贴板（可选） | 「侧边对话未就绪：<原因>」等（error，红） |
+
+**0.8.3 修正**：`sessions.scope()` 的契约是"**借用**已经 retain 的 generation"，没人 retain 时返回 `undefined`——这就是 composer 永远找不到的真正原因。改为先 `sessions.retain(childId, { source: 'controllerOperation' })` 并在 `reference.ready` 后取 `binding.ctx`，写完立刻 `release()`；并新增第 4 级"发送为首条消息"兜底。
 
 **0.8.2 修正**：就绪判据原本要求 `state.getSnapshot().draftRev` 存在，但这版宿主的输入框**不保证**发布 revision——于是"输入框存在"被误判成"输入框从未出现"，每次追问都退到剪贴板。现在就绪只看 composer 是否可取，并新增第 3 级 `setDraft` 纯文本通道覆盖无 revision 的情况。
 
