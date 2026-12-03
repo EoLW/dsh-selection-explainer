@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['20', '22']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Behavior regression
+        run: node tests/smoke-render.js client.js
+      - name: Design spec assertions
+        run: node tests/verify-spec.js client.js
+      - name: Host logic
+        run: node tests/explain-host.js
+      - name: CSS cascade audit
+        run: node tests/audit-cascade.js

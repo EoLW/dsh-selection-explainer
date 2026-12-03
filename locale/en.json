@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Explain selection",
+    "description": "Adds an Explain action beside Quote text when you select text in a reply. It opens a small card next to the selection and answers in that card, using one auxiliary model call; nothing is written to the conversation. The card follows the conversation model by default and can use a different model for explanations only."
+  }
+}

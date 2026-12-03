@@ -1,0 +1,16 @@
+# dependencies
+node_modules/
+
+# generated locally by tests, contains machine-specific paths
+tests/results/
+
+# editor / OS
+.DS_Store
+Thumbs.db
+*.log
+
+# secrets
+.env
+.env.*
+*.key
+credentials*

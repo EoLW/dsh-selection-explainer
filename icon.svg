@@ -1,0 +1,13 @@
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <circle cx="16" cy="16" r="9" fill="url(#explainer-lens)" fill-opacity="0.92" />
+  <path d="M13.6 13.2C13.6 11.4 14.9 10.2 16.5 10.2C18.1 10.2 19.4 11.3 19.4 12.9C19.4 15.7 16.3 15.4 16.3 17.9"
+    stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round" />
+  <circle cx="16.3" cy="20.9" r="1.15" fill="#FFFFFF" />
+  <path d="M22.4 22.4L27.2 27.2" stroke="#324DE2" stroke-width="2.8" stroke-linecap="round" />
+  <defs>
+    <linearGradient id="explainer-lens" x1="16" y1="7" x2="16" y2="25" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#69B9FF" />
+      <stop offset="1" stop-color="#324DE2" />
+    </linearGradient>
+  </defs>
+</svg>
