@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.8.12 - 2026-12-03
+
+- Retiring a thread now also forgets it in upstream's per-session memory
+  (`dsh-sidebar:v1:sidechat-thread`), which its reattach path consults by id. With
+  the sweep from 0.8.11 plus this, every route back to a retired transcript is
+  closed.
+
 ## 0.8.11 - 2026-12-03
 
 - Every ask now **sweeps the older side chats of the same parent**: any
