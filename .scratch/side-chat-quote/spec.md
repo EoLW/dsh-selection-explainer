@@ -58,7 +58,7 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 1. 记录选中文本，清空 DOM 选区，关闭选区胶囊。
 2. `service.isTabEnabled('sidechat')` 为 false 时直接失败（`tab-disabled`）——先查再建，避免留下孤儿子会话。
 3. `ctx.layout.openRightbar(false, false)` 确保右栏挂载。
-4. 组首问：`ask.seedTitle`（「关于这段选中的内容：」，兼作线程标题）→ 空行 → 每行前置 `> ` 的引用块 → 空行 → 当前预设（与「解释」共用 `presetRef`，缺省用 `preset.default`）。`sidechat.start` 没有 system 通道，预设只能作为用户文本随行。
+4. 组首问：`ask.seedTitle`（「关于这段选中的内容：」，兼作线程标题）→ 空行 → 每行前置 `> ` 的引用块 → 空行 → **追问专用预设** `preset.ask.default`（与解释的 `preset.default` 分开：解释是一次性 200 字纯文本，追问允许展开与 Markdown）。`sidechat.start` 没有 system 通道，预设只能作为用户文本随行。
 5. **以首问创建子会话**：`POST <service.hostRouteUrl('sidebar/api/sidechat.start')>`，body `{ sessionId, question }`；宿主会先受理边界提示与这条首问，并把线程标题改成 `Side: <question>`；从 `{ ok, value: { childId } }` 读子会话 id。
 6. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat', meta: { threadId } }, { sessionId })`，再 `service.activateTab(tabId, { sessionId })`。带着 `meta` 打开时上游不会再自建。
 7. 返回 `seeded`。

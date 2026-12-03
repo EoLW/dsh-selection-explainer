@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 0.8.6 - 2026-12-03
+
+- The seeded message now carries a dedicated **side-chat preset**
+  (`preset.ask.default`, zh/en/ja) instead of borrowing the explain preset.
+  The explain preset is tuned for one shot — 200 words, no Markdown, no lists —
+  which fights a conversation that is supposed to continue. The new one sets the
+  first reply's shape and then the rules for the follow-ups.
+- The opened tab now uses the upstream id shape (`sidechat:<threadId>`) instead
+  of a private prefix, so the plugin's own tab bookkeeping sees an ordinary side
+  chat. This may be what stopped "侧边对话(beta)" from minting another one while
+  our tab was open — to be confirmed on the real app.
+
 ## 0.8.5 - 2026-12-03
 
 - The seeded first message now opens with a short readable line ("关于这段选中的

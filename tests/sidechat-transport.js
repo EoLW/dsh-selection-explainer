@@ -209,7 +209,7 @@ const preset = '你是术语讲解助手，用简体中文回答。'
     check('seeded: one tab', calls.openTab.length === 1, String(calls.openTab.length))
     const seed = calls.openTab[0].seed
     check('seeded: tab type', seed.type === 'sidechat', String(seed.type))
-    check('seeded: tab id is ours', typeof seed.id === 'string' && seed.id.startsWith('selection-explainer:'), String(seed.id))
+    check('seeded: tab id follows the upstream shape', seed.id === 'sidechat:child-7', String(seed.id))
     check('seeded: tab bound to the child', seed.meta !== undefined && seed.meta.threadId === 'child-7', JSON.stringify(seed.meta))
     check('seeded: scoped to the parent session', calls.openTab[0].scope.sessionId === 'session-1')
     check('seeded: tab activated', calls.activateTab.length === 1)
@@ -270,6 +270,7 @@ const preset = '你是术语讲解助手，用简体中文回答。'
     'action.ask', 'action.askTitle',
     'ask.unavailable.missing', 'ask.unavailable.outdated', 'ask.unavailable.error',
     'ask.seedTitle', 'ask.done', 'ask.noSelection', 'ask.notReady',
+    'preset.default', 'preset.ask.default',
     'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled',
   ]) {
     const hits = source.split("'" + key + "':").length - 1

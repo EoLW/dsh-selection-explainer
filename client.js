@@ -57,6 +57,7 @@ window.__ModuleLoader__.load({
       'preset.reset': '恢复默认',
       'preset.hint': '这是发给模型的系统提示，可自由改写；留空保存等同于恢复默认。',
       'preset.default': '你是术语讲解助手。用户会给你一段选中的文本，以及它所在消息的上下文。只解释选中内容里出现的英文术语、缩写、技术名词、命令、报错码或标识符，面向新手，用简体中文回答：先用一句话说明它是什么、在这里指什么；若有英文全称或展开说法就补上；再结合上下文说明它为什么出现在这里。全文不超过 200 字。只输出纯文本，不要 Markdown 标题、列表或代码块，不要复述原文。',
+      'preset.ask.default': '你在一个「侧边对话」里，它是父会话的延续。用户的第一条消息引用了他从父会话中选中的一段内容。第一条回复：用两三句话说清这段内容在这里是什么、承接的是什么、有什么值得注意的点；不要复述原文，不要写成长篇。之后用户会继续提问，按下面的方式回答：优先结合父会话的上下文说明「为什么是这样」「接下来该做什么」，不要重新介绍这段内容；需要时可以展开，可以写代码块、列表和表格，篇幅以把问题讲清为准，不设硬上限；遇到没有依据的细节，直接说不知道或指明缺什么信息，不要编造。',
     }
 
     const en = {
@@ -95,6 +96,7 @@ window.__ModuleLoader__.load({
       'preset.reset': 'Restore default',
       'preset.hint': 'This system prompt is sent with each explanation; edit it freely. Saving an empty prompt restores the default.',
       'preset.default': 'You explain terms. You receive a selected snippet and the message it came from. Explain only the English term, acronym, technical word, command, error code, or identifier inside the selection, for a newcomer, in English: one sentence on what it is and what it means here; expand the acronym or full name when it has one; then say why it appears in this context. Keep the whole answer under 150 words. Return plain text only, with no Markdown headings, lists, or code blocks, and do not repeat the original text.',
+      'preset.ask.default': 'You are in a side chat that continues the parent conversation. The user’s first message quotes a passage they selected there. First reply: in two or three sentences, say what the passage is here, what it belongs to, and what is worth noticing; do not repeat it and do not write an essay. The user will then keep asking. When answering: lean on the parent conversation for why things are this way and what to do next instead of re-introducing the passage; expand when needed, and use code blocks, lists and tables freely — there is no length cap, only "clear enough"; when a detail has no basis in the context, say you do not know or what is missing rather than inventing it.',
     }
 
     const ja = {
@@ -133,6 +135,7 @@ window.__ModuleLoader__.load({
       'preset.reset': '既定に戻す',
       'preset.hint': 'モデルへ送るシステムプロンプトです。自由に書き換えられます。空で保存すると既定に戻ります。',
       'preset.default': 'あなたは用語解説の助手です。ユーザーは選択したテキストと、そのメッセージの文脈を渡します。選択範囲に含まれる英語の用語・略語・技術用語・コマンド・エラーコード・識別子だけを、初心者向けに日本語で解説してください：まず一文でそれが何で、ここでは何を指すのかを示す；英語の正式名称や展開があれば補う；次に文脈上なぜ出てくるのかを説明する。全体で 200 字以内。プレーンテキストのみを出力し、Markdown の見出し・箇条書き・コードブロックは使わず、原文を繰り返さないでください。',
+      'preset.ask.default': 'あなたは親会話の続きである「サイドチャット」にいます。ユーザーの最初のメッセージは、親会話で選択した抜粋を引用しています。最初の返信では、その抜粋がここでは何で、何を受けているのか、何に注意すべきかを二、三文で述べてください。原文を繰り返さず、長文にもしないこと。その後ユーザーは質問を続けます。回答では、抜粋を説明し直すのではなく親会話の文脈から「なぜそうなのか」「次に何をすべきか」を優先し、必要なら展開し、コードブロック・箇条書き・表も使ってよい（長さの上限はなく、伝わることを基準にする）。根拠のない細部は、推測せず分からない／何が足りないかを伝えてください。',
     }
 
     const STYLE_ID = 'dsh-selection-explainer/action.css'
@@ -657,7 +660,9 @@ window.__ModuleLoader__.load({
       }
       const threadId = await startSidechatThread(service, sessionId, quoteSeed(text, title, preset))
       if (threadId === '') return giveUp('timeout')
-      const tabId = 'selection-explainer:' + Math.random().toString(36).slice(2, 10)
+      // Same id shape the upstream descriptor mints, so its tab bookkeeping
+      // (dedupe, reattach, close) sees an ordinary side chat rather than a stranger.
+      const tabId = 'sidechat:' + threadId
       try {
         service.openTab({ id: tabId, type: 'sidechat', meta: { threadId } }, { sessionId })
         if (typeof service.activateTab === 'function') service.activateTab(tabId, { sessionId })
@@ -914,7 +919,7 @@ window.__ModuleLoader__.load({
           result = await carrySelection(
             entry.text,
             t('ask.seedTitle'),
-            presetRef.current === null ? t('preset.default') : presetRef.current,
+            t('preset.ask.default'),
           )
         } catch (error) {
           result = { outcome: 'failed', reason: messageOf(error) }
