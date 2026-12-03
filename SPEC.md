@@ -59,6 +59,8 @@ Start-Process -FilePath $node -ArgumentList @("$repo\tests\audit-cascade.js") -W
   -RedirectStandardOutput "$results\audit-cascade.txt" -RedirectStandardError "$results\audit-cascade.err.txt"
 Start-Process -FilePath $node -ArgumentList @("$repo\tests\explain-host.js") -Wait -NoNewWindow `
   -RedirectStandardOutput "$results\host.txt" -RedirectStandardError "$results\host.err.txt"
+Start-Process -FilePath $node -ArgumentList @("$repo\tests\sidechat-transport.js", "$repo\client.js") -Wait -NoNewWindow `
+  -RedirectStandardOutput "$results\sidechat.txt" -RedirectStandardError "$results\sidechat.err.txt"
 
 # 主题审计 / 明暗配对 / 对比度（读 app.asar，需 Electron；audit-contrast 无第二个参数）
 foreach ($name in @('audit-tokens', 'verify-themes', 'audit-contrast')) {
@@ -70,7 +72,7 @@ foreach ($name in @('audit-tokens', 'verify-themes', 'audit-contrast')) {
 # 设计稿与渲染脚本属于维护者本地资产，不在本仓库内，故省略。
 ```
 
-判定：读 `tests/results/*.txt` 里的 `RENDER OK`、`spec: all checks passed`、`HOST OK`、`(none)`（令牌无缺失）、`missing one theme: 0`；需要退出码时给 `Start-Process` 加 `-PassThru` 取 `ExitCode`。
+判定：读 `tests/results/*.txt` 里的 `RENDER OK`、`spec: all checks passed`、`HOST OK`、`SIDECHAT OK`、`(none)`（令牌无缺失）、`missing one theme: 0`；需要退出码时给 `Start-Process` 加 `-PassThru` 取 `ExitCode`。
 
 安装/重载不是 shell 命令：用 DSH 的 **Plugins** 页面或 `plugin_manager install_bundle`（target 为插件目录绝对路径），然后**刷新页面**（打包版 `Ctrl+R` 通常无效，重启应用最稳）。重装 DSH 程序会重置 profile，需要重新安装本插件。
 
@@ -128,7 +130,7 @@ function reply(status, value) {
 ## Testing Strategy
 
 - **无测试框架**。`tests/smoke-render.js` 是确定性脚本：自建最小 hooks 运行时 + 假 DOM + 假 fetch，用 `assert(condition, message)` 断言，失败退出码 1。
-- `tests/sidechat-transport.js` 用 `vm.runInThisContext` 逐用例重载 `client.js`，只驱动 slot `inject` 暴露的 `sidebar()` / `carrySelection()` 两个面（不渲染 React），覆盖能力探针四条分支、引用片形状、三级降级、超时与"不触网"。
+- `tests/sidechat-transport.js` 用 `vm.runInThisContext` 逐用例重载 `client.js`，只驱动 slot `inject` 暴露的 `sidebar()` / `carrySelection()` 两个面（不渲染 React），覆盖能力探针四条分支、引用片形状、三级降级、超时与"不触网"。它用 `check(name, condition, detail)` 汇总、失败置 `process.exitCode = 1`——用例是"一组分支"而不是"一条渲染路径"，一条失败不该中断其余分支。
 - `tests/explain-host.js` 用 `await import()` 载入 `index.js`，以假 `ctx.connection.fetch` 捕获路由、假 `ctx.llm.stream` 注入流，测试错误码、上限与提示词装配，不改生产代码。
 - 每个可观察行为一个阶段；新增行为必须新增阶段，不允许改旧断言来迁就实现。
 - 静态审计（`verify-spec` / `audit-cascade` / `audit-tokens` / `verify-themes` / `audit-contrast`）覆盖"看代码看不出来"的约束：令牌缺失、字面色值、明暗配对、规格数值、CSS 级联顺序。

@@ -33,37 +33,43 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 ### R1 双按钮胶囊
 
 - 宿主浮层路径：`[data-text-interaction-surface]` 内，「引用文本」之后依次为「解释」「追问」，三者同显隐。
-- 独立胶囊路径（宿主不服务的选区）：同样渲染两个按钮，横向排列。
-- 两个按钮必须在**同一容器**里追加，`MutationObserver` 的重排逻辑对容器生效，不破坏「引用文本」在前的顺序。
+- 独立胶囊路径（宿主不服务的选区）：两个按钮是同一个 `.dsh-se-fallback` 容器的子节点，横向排列。
+- **落地形态（实现后修正）**：宿主路径**不套容器 div**，改为两个独立 portal 追加进同一 surface，由一段 `ensureTail` 统一保证「解释 在 追问 之前、且两者都在宿主按钮之后」。原因：`smoke-render.js` 已断言 `childrenOf(out)[0]` 就是 `.dsh-se-action` 且其 `parentElement` 是 surface，套容器会打破既有断言，而"不改旧断言"优先级更高。
 
 ### R2 可用性判定与降级
 
-判定源：`ctx.get('betterSidebar')` 是否存在 + `service.version` 是否 `>= 0.32.1`。
+判定源：`ctx.get('betterSidebar')` 是否可读 + `service.version` 是否 `>= 0.32.1`。
 
 | 状态 | 表现 |
 |---|---|
 | 可用 | 「追问」可点 |
-| 服务缺失或版本过低 | 「追问」`disabled`，`title` 与 `aria-label` 给出原因与升级指引；「解释」不受影响 |
-| 判定本身抛错 | 视同"不可用"，不阻塞「解释」 |
+| 服务缺失 | `disabled`，提示「当前：未安装」 |
+| 版本过低 | `disabled`，提示带当前版本号 |
+| 取服务或取版本抛错 | `disabled`，提示「无法读取侧边对话能力」——**不**伪装成"未安装" |
+| 任何状态 | 「解释」完全不受影响 |
 
-文案（zh 示例，en/ja 同步）：`需要 dsh-better-sidebar ≥ 0.32.1（当前：未安装）` / `（当前：0.30.0）`。
+- 探针结果缓存：**可用即永久缓存**；不可用则 2 秒 TTL 后重探（插件加载顺序不保证，一次性求值会让后加载的上游永久灰显）。
+- 文案（zh 示例，en/ja 同步）：`需要 dsh-better-sidebar ≥ 0.32.1（当前：未安装）` / `（当前：0.30.0）`。
 
 ### R3 搬运流程
 
 点击「追问」后，按序执行；任一步失败进入 R4：
 
 1. 记录选中文本，清空 DOM 选区，关闭选区胶囊。
-2. `service.openTab({ type: 'sidechat' }, { sessionId })`。
-3. 轮询 `service.getTabs(sessionId)`，上限 **2000 ms / 100 ms 一次**，定位新出现的 `sidechat` tab 并读 `meta.threadId`。
-4. `ctx.sessions.scope(threadId)` 取子会话作用域；`ctx.get('conversation').input.for(actx).insertReference(chip, {draftRev, start, end})`，span 取草稿末尾。
-5. `ctx.layout.openRightbar(false, false)` 确保右栏可见，并 `service.activateTab(tabId, sessionId)`。
+2. `ctx.layout.openRightbar(false, false)` 确保右栏挂载（页签必须可见才会自建子会话）。
+3. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat' }, { sessionId })`，再 `service.activateTab(tabId, { sessionId })`。
+4. 轮询 `service.getSnapshot().state.bottomSplits` 的 leaf，读该页签的 `meta.threadId`；上限 **50 次 / 100 ms 一次（≈5 s）**。
+5. `ctx.sessions.scope(threadId)` 取子会话作用域；`ctx.get('conversation').input.for(actx).insertReference(chip, {draftRev, start, end})`，span 取草稿末尾（`start = end = draft.length`）。
+
+**为什么改读快照（实现后修正）**：`service.getTab()` / `getTabs()` 返回的是**页签类型描述符**，不是已打开的页签（上游 `lib/client.js:1708-1711` 读的是类型注册表），无法据此拿到 `meta.threadId`。上游在页签挂载后异步 `updateTab(tabId, { meta: { threadId } })`，store 快照是当前唯一可观测信号。
 
 引用片形状（对齐上游 `PendingReference`）：
 
 ```js
-{ ref: text, label: `引用 ${text.length} 字`, clipboardText: text }
+{ ref: text, label: truncate(text, 40), clipboardText: text }
 ```
 
+- `label` 只用选中文本的截断，不做 "引用 N 字" 这类语言相关拼接——它是数据，不是界面文案。
 - **不传 `source`**：留空即走上游默认 `reference`，避免未注册来源导致渲染异常。
 - 不传 `appearance`：不声明"可打开文件"的外观。
 
@@ -71,12 +77,12 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 
 | 级别 | 触发 | 动作 | toast |
 |---|---|---|---|
-| 1 | 引用片插入成功 | — | 无 |
-| 2 | 引用片被拒（版本陈旧 / 提交中 / 无 chip 通道） | `actx.emit('slash/input-insert-text', { text, span })` 注入纯文本 | 「未能自动带入选中文本，已复制」 |
-| 3 | 2 也失败 | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」 |
+| 1 | `insertReference` 返回 `true` | — | 无 |
+| 2 | 返回 false / 抛错（版本陈旧、提交中、无 chip 通道） | `actx.emit('slash/input-insert-text', { text, span })`，并以 `draftRev` 变化确认生效 | 「未能自动带入选中文本，已复制」 |
+| 3 | 2 也失败 / 无 composer | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」 |
 
-- 建 tab 或读 `threadId` 失败：不开 toast 级联，直接给「侧边对话未就绪：<原因>」，并把文本写剪贴板。
-- toast 复用插件现有的浮层样式，**不新增依赖**。
+- 建页签失败、等子会话超时、或 composer 取不到：**同样写剪贴板**，再给「侧边对话未就绪：<原因>」。理由是"选中的文本丢了"比"没开成侧边对话"更糟。
+- toast 是新增的 `.dsh-se-toast` 浮层（此前插件没有 toast），只用主题令牌、2.6 s 自动消失，**不新增依赖**。
 
 ### R5 零写入边界
 
@@ -101,7 +107,7 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 
 **Always**
 
-- 只用 `betterSidebar` service 的公开方法；任何直接触碰其内部模块、私有 state、`/sidebar/api/*` 的写法都算越界。
+- 只用 `betterSidebar` service 的公开方法；除**只读地**读取 `getSnapshot().state` 里的页签 `meta.threadId`（目前唯一的可观测信号）外，不触碰其内部模块或私有 state，也不请求 `/sidebar/api/*`。
 - 版本探针失败必须降级，不得让「解释」受连带影响。
 
 **Ask first**
@@ -130,7 +136,9 @@ tests/ask-host.js?            → 不新增：本次不动 Host
 ## Testing Strategy（增量）
 
 - 纯 Node 单测（CJS，沿用 `tests/package.json` 的 commonjs）：
-  - `tests/sidechat-transport.js`：假 `betterSidebar` + 假 `sessions/conversation/layout`，断言 `openTab` 参数、`threadId` 轮询收敛、chip 形状、三条降级路径、版本护栏三条分支。
+  - `tests/sidechat-transport.js`：`vm.runInThisContext` 逐用例重载 `client.js`，只驱动 slot `inject` 暴露的 `sidebar()` / `carrySelection()`（不渲染 React），用 `check(name, condition, detail)` 汇总、失败置 `process.exitCode = 1`。覆盖 SC14/16/17 与探针四条分支。
+  - `tests/smoke-render.js` 新增第 14 阶段：两个动作同框、顺序正确、「无服务时追问禁用」（SC13/19 的渲染侧）。
+  - SC15（上下文继承）与 SC18（主会话哈希不变）只能人工验收。
 - `tests/zero-write-check.js`：措辞更新，断言范围仍是**主会话**。
 - 手动验收：Success Criteria 13–19 逐条点一遍（需真装 better-sidebar）。
 - 门禁：`smoke-render` / `verify-spec` / `audit-cascade` / `explain-host` 全 exit=0，且新增脚本 exit=0。
@@ -148,6 +156,8 @@ tests/ask-host.js?            → 不新增：本次不动 Host
 | D-S7 | 只依赖公开 service；不请求 `/sidebar/api/*` | 认证与路由属上游内部 | 少一层脆性 |
 | D-S8 | 测试用假 service 单测，不引入 Electron E2E | 契约调用形状才是回归面 | 手动验收清单兜底 |
 | D-S9 | 向 upstream 提窄 PR（暴露 `openSidechat`），不做 fork | 把脆弱点变成上游承诺；fork 无法与原包并存 | 见 `issues/06-upstream-pr.md` |
+| D-S10 | 宿主路径用两个独立 portal，而不是套容器 div | 既有断言要求第一个子节点就是「解释」按钮，套容器会打破它们 | 顺序由一段 `ensureTail` 统一保证 |
+| D-S11 | 探针：可用即永久缓存，不可用则 2 s TTL 重探 | 插件加载顺序不保证，一次性求值会让后加载的上游永久灰显 | 不引入每次渲染都读服务的开销 |
 
 ## Tickets
 

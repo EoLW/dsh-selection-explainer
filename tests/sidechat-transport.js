@@ -187,7 +187,15 @@ function boot(options) {
     check('outdated: keeps version', state.version === '0.30.0', state.version)
   }
 
-  // 3. service readable but its version accessor throws -> error reason
+  // 3. lookup itself throws -> reported as an error, never as "not installed"
+  {
+    const { face } = boot({ service: null, version: '', serviceThrows: true })
+    const state = face.sidebar()
+    check('lookup error: unavailable', state.available === false)
+    check('lookup error: reason', state.reason === 'error', state.reason)
+  }
+
+  // 3b. service readable but its version accessor throws -> error reason
   {
     const mod = loadModule()
     let entry
@@ -235,6 +243,7 @@ function boot(options) {
     const inserted = calls.inserted[0]
     check('chip: ref is the selection', inserted.chip.ref === 'winget install', String(inserted.chip.ref))
     check('chip: clipboard fallback text', inserted.chip.clipboardText === 'winget install')
+    check('chip: label is a short caption', typeof inserted.chip.label === 'string' && inserted.chip.label !== '')
     check('chip: no source field', inserted.chip.source === undefined)
     check('chip: no appearance field', inserted.chip.appearance === undefined)
     check('chip: appended at the draft end', inserted.span.start === 5 && inserted.span.end === 5, JSON.stringify(inserted.span))

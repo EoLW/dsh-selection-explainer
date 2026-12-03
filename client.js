@@ -32,7 +32,7 @@ window.__ModuleLoader__.load({
       'ask.copied': '未能自动带入选中文本，已复制',
       'ask.clipboard': '未能自动带入选中文本，已保留到剪贴板',
       'ask.notReady': '侧边对话未就绪：{reason}',
-      'ask.reason.timeout': '未能在 5 秒内创建子会话',
+      'ask.reason.timeout': '子会话没有在预期时间内创建',
       'ask.reason.unknown': '未知原因',
       'panel.loading': '正在结合上下文解释…',
       'panel.error': '解释失败',
@@ -68,7 +68,7 @@ window.__ModuleLoader__.load({
       'ask.copied': 'Could not attach the quote automatically; copied it instead',
       'ask.clipboard': 'Could not attach the quote automatically; it is on the clipboard',
       'ask.notReady': 'The side chat is not ready: {reason}',
-      'ask.reason.timeout': 'the child session did not start within 5s',
+      'ask.reason.timeout': 'the child session did not start in time',
       'ask.reason.unknown': 'unknown reason',
       'panel.loading': 'Explaining with the conversation context…',
       'panel.error': 'Explanation failed',
@@ -104,7 +104,7 @@ window.__ModuleLoader__.load({
       'ask.copied': '選択したテキストを自動で入れられませんでした。コピーしました',
       'ask.clipboard': '選択したテキストを自動で入れられませんでした。クリップボードに保持しました',
       'ask.notReady': 'サイドチャットの準備ができていません：{reason}',
-      'ask.reason.timeout': '5 秒以内に子セッションを作成できませんでした',
+      'ask.reason.timeout': '子セッションが時間内に作成されませんでした',
       'ask.reason.unknown': '不明な理由',
       'panel.loading': '文脈を踏まえて解説しています…',
       'panel.error': '解説に失敗しました',
@@ -246,17 +246,17 @@ window.__ModuleLoader__.load({
     const CARD_GAP = 10
     const CARD_ESTIMATED_HEIGHT = 240
     /** Oldest `dsh-better-sidebar` whose side-chat service this build can drive. */
-    const SIDECHAT_MIN_VERSION = '0.32.1'
+    const SIDECHAT_MIN_VERSION = [0, 32, 1]
     /** Polling interval while the side-chat tab mints its child Session. */
     const SIDECHAT_POLL = 100
-    /** How many polls before the carry gives up and reports a timeout. */
+    /** How many polls before the carry gives up: 50 × 100 ms ≈ 5 s. */
     const SIDECHAT_POLLS = 50
     /** How long an unavailable side-chat probe stays cached before re-reading. */
     const SIDECHAT_PROBE_TTL = 2000
     /** How long one status toast stays on screen. */
     const TOAST_DURATION = 2600
+    /** Probe result used before the optional service has ever been inspected. */
     const EMPTY_SIDECHAT = { service: null, available: false, reason: 'missing', version: '' }
-    const MIN_SIDECHAT = [0, 32, 1]
 
     /** Clamp one number into a closed range. */
     function clamp(value, min, max) {
@@ -520,21 +520,22 @@ window.__ModuleLoader__.load({
 
     /**
      * Read the optional side-chat service this plugin drives.
-     * @returns the service, or null when the plugin is absent.
+     * @returns the service, or a throw reason when the lookup itself fails.
      */
     function readSidebar(ctx) {
       try {
-        const service = ctx.get('betterSidebar')
-        return service === undefined || service === null ? null : service
+        return { service: ctx.get('betterSidebar') ?? null, failed: false }
       } catch (_noService) {
-        return null
+        return { service: null, failed: true }
       }
     }
 
     /** Decide whether the side-chat carry can run at all. */
     function probeSidebar(ctx) {
-      const service = readSidebar(ctx)
-      if (service === null) return EMPTY_SIDECHAT
+      const probe = readSidebar(ctx)
+      if (probe.failed === true) return { service: null, available: false, reason: 'error', version: '' }
+      const service = probe.service
+      if (service === null || service === undefined) return EMPTY_SIDECHAT
       let version = ''
       try {
         version = typeof service.version === 'string' ? service.version : ''
@@ -542,7 +543,7 @@ window.__ModuleLoader__.load({
         return { service, available: false, reason: 'error', version: '' }
       }
       const parsed = parseVersion(version)
-      if (parsed === null || compareVersions(parsed, MIN_SIDECHAT) < 0) {
+      if (parsed === null || compareVersions(parsed, SIDECHAT_MIN_VERSION) < 0) {
         return { service, available: false, reason: 'outdated', version }
       }
       return { service, available: true, reason: '', version }
@@ -550,18 +551,18 @@ window.__ModuleLoader__.load({
 
     // Probed lazily and cached: a missing service is re-read after a short TTL so
     // a plugin that finishes loading after us still lights the action up.
-    let sidecarProbe = { at: 0, value: null }
+    let sidechatProbe = { at: 0, value: null }
 
     /** Cached probe result for one render pass. */
     function sidebarState(ctx) {
       const now = Date.now()
-      if (sidecarProbe.value !== null
-        && (sidecarProbe.value.available || now - sidecarProbe.at < SIDECHAT_PROBE_TTL)) {
-        return sidecarProbe.value
+      if (sidechatProbe.value !== null
+        && (sidechatProbe.value.available || now - sidechatProbe.at < SIDECHAT_PROBE_TTL)) {
+        return sidechatProbe.value
       }
-      sidecarProbe.value = probeSidebar(ctx)
-      sidecarProbe.at = now
-      return sidecarProbe.value
+      sidechatProbe.value = probeSidebar(ctx)
+      sidechatProbe.at = now
+      return sidechatProbe.value
     }
 
     /** The thread id an open side-chat tab carries, or '' before it is bound. */
@@ -634,12 +635,12 @@ window.__ModuleLoader__.load({
      * @returns `{ outcome, reason }` where outcome is chip / text / clipboard / failed.
      */
     async function carryToSidechat(ctx, service, sessionId, text) {
-      if (service === null) return { outcome: 'failed', reason: '' }
       // A carry that never lands must still leave the selection recoverable.
       const giveUp = async reason => {
         await writeClipboard(text)
         return { outcome: 'failed', reason }
       }
+      if (service === null) return giveUp('')
       const tabId = 'selection-explainer:' + Math.random().toString(36).slice(2, 10)
       try {
         const layout = ctx.layout
@@ -1092,13 +1093,13 @@ window.__ModuleLoader__.load({
         applyWindow({ pinned: true, left: drag.current.left, top: drag.current.top })
       }
 
-      const sidecar = typeof sidebar === 'function' ? sidebar() : EMPTY_SIDECHAT
-      const usable = sidecar !== null && sidecar.available === true
+      const sidechat = typeof sidebar === 'function' ? sidebar() : EMPTY_SIDECHAT
+      const usable = sidechat.available === true
       const askTitle = usable
         ? t('action.askTitle')
-        : sidecar === null || sidecar.reason === 'outdated'
-          ? fill(t('ask.unavailable.outdated'), { version: sidecar === null || sidecar.version === '' ? '?' : sidecar.version })
-          : sidecar.reason === 'error' ? t('ask.unavailable.error') : t('ask.unavailable.missing')
+        : sidechat.reason === 'outdated'
+          ? fill(t('ask.unavailable.outdated'), { version: sidechat.version === '' ? '?' : sidechat.version })
+          : sidechat.reason === 'error' ? t('ask.unavailable.error') : t('ask.unavailable.missing')
       const active = writable && selection.text !== ''
       const explainButton = active ? h('button', {
         ref: nodeRef,

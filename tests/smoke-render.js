@@ -446,6 +446,29 @@ const panelOf = (card) => card.children[3]
   console.log('13 standalone action outside host sources: ok')
 
   footerOf(card).children.find(button => button !== null && button.props.className === 'dsh-se-grow').props.onClick()
+
+  // 14. the ask action rides beside explain, in order, and stays disabled while
+  //     the optional side-chat service is absent (this fake ctx has no ctx.get).
+  owner = hostSource
+  rect = { width: 60, height: 18, top: 500, right: 300, left: 240, bottom: 518 }
+  selectionText = 'winget'
+  documentEmitter.dispatch('selectionchange')
+  render()
+  const pair = render()
+  const shape = childrenOf(pair).map(child => (
+    child === null || child === undefined ? null : (child.props === undefined ? '?' : child.props.className)
+  ))
+  const explainAction = childrenOf(pair)[0]
+  assert(explainAction !== undefined && explainAction.props !== undefined
+    && explainAction.props.className === 'dsh-se-action', 'explain action must stay first: ' + JSON.stringify(shape))
+  const askAction = childrenOf(pair)[1]
+  assert(askAction !== null && askAction !== undefined, 'ask action missing beside explain')
+  assert(askAction.props.className === 'dsh-se-ask', 'ask action must use its own pill class')
+  assert(askAction.props.disabled === true, 'ask action must be disabled without the side-chat service')
+  assert(surface.children.indexOf(askAction) > surface.children.indexOf(explainAction),
+    'ask action must follow explain inside the host surface')
+  console.log('14 ask action beside explain: ok')
+
   owner = hostSource
   console.log('RENDER OK')
 })().catch((error) => { console.error(error); process.exitCode = 1 })
