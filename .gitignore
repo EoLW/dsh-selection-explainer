@@ -14,3 +14,6 @@ Thumbs.db
 .env.*
 *.key
 credentials*
+
+# local handoff notes
+HANDOFF.md
