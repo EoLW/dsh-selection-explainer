@@ -29,7 +29,7 @@ window.__ModuleLoader__.load({
       'ask.unavailable.missing': '需要 dsh-better-sidebar ≥ 0.32.1（当前：未安装）',
       'ask.unavailable.outdated': '需要 dsh-better-sidebar ≥ 0.32.1（当前：{version}）',
       'ask.unavailable.error': '无法读取侧边对话能力，请重启应用后重试',
-      'ask.seedNote': '（以上是我选中的内容。请先只确认收到，不要展开解释，等我的提问。）',
+      'ask.seedTitle': '关于这段选中的内容：',
       'ask.notReady': '侧边对话未就绪：{reason}',
       'ask.reason.timeout': '子会话没有在预期时间内创建',
       'ask.reason.unknown': '未知原因',
@@ -67,7 +67,7 @@ window.__ModuleLoader__.load({
       'ask.unavailable.missing': 'Requires dsh-better-sidebar ≥ 0.32.1 (currently: not installed)',
       'ask.unavailable.outdated': 'Requires dsh-better-sidebar ≥ 0.32.1 (currently: {version})',
       'ask.unavailable.error': 'Could not read the side-chat capability; restart the app and retry',
-      'ask.seedNote': '(The block above is the text I selected. Just acknowledge it for now and wait for my question — do not explain it yet.)',
+      'ask.seedTitle': 'About this selected passage:',
       'ask.notReady': 'The side chat is not ready: {reason}',
       'ask.reason.timeout': 'the child session did not start in time',
       'ask.reason.unknown': 'unknown reason',
@@ -105,7 +105,7 @@ window.__ModuleLoader__.load({
       'ask.unavailable.missing': 'dsh-better-sidebar ≥ 0.32.1 が必要です（現在：未インストール）',
       'ask.unavailable.outdated': 'dsh-better-sidebar ≥ 0.32.1 が必要です（現在：{version}）',
       'ask.unavailable.error': 'サイドチャットの機能を取得できませんでした。アプリを再起動して再試行してください',
-      'ask.seedNote': '（上が選択したテキストです。今は確認だけして、私の質問を待ってください。説明は不要です。）',
+      'ask.seedTitle': '選択した内容について：',
       'ask.notReady': 'サイドチャットの準備ができていません：{reason}',
       'ask.reason.timeout': '子セッションが時間内に作成されませんでした',
       'ask.reason.unknown': '不明な理由',
@@ -604,10 +604,17 @@ window.__ModuleLoader__.load({
      * renames the thread). That makes the text part of the conversation without
      * touching a composer: writing to the child's draft from another plugin's
      * context reported success while nothing ever appeared on screen.
+     *
+     * The first line doubles as the thread title, so it is a short readable
+     * sentence rather than the raw quote. The preset rides along as user text —
+     * the route has no system-prompt channel — so the first answer follows the
+     * same instruction the explain card uses.
      */
-    function quoteSeed(text, note) {
+    function quoteSeed(text, title, preset) {
       const quoted = text.split('\n').map(line => '> ' + line).join('\n')
-      return note === undefined || note === '' ? quoted : quoted + '\n\n' + note
+      const head = title === undefined || title === '' ? [] : [title, '']
+      const tail = preset === undefined || preset === '' ? [] : ['', preset]
+      return head.concat([quoted], tail).join('\n')
     }
 
     /** Put the selection on the clipboard as the last resort. */
@@ -626,7 +633,7 @@ window.__ModuleLoader__.load({
      * only fallback — a carry either lands in the conversation or it does not.
      * @returns `{ outcome, reason }` where outcome is seeded / failed.
      */
-    async function carryToSidechat(ctx, service, sessionId, text, note) {
+    async function carryToSidechat(ctx, service, sessionId, text, title, preset) {
       // A carry that never lands must still leave the selection recoverable.
       const giveUp = async reason => {
         await writeClipboard(text)
@@ -648,7 +655,7 @@ window.__ModuleLoader__.load({
       } catch (_noLayout) {
         // The tab still opens; the bar just may stay collapsed.
       }
-      const threadId = await startSidechatThread(service, sessionId, quoteSeed(text, note))
+      const threadId = await startSidechatThread(service, sessionId, quoteSeed(text, title, preset))
       if (threadId === '') return giveUp('timeout')
       const tabId = 'selection-explainer:' + Math.random().toString(36).slice(2, 10)
       try {
@@ -904,7 +911,11 @@ window.__ModuleLoader__.load({
         if (choice !== null && choice !== undefined) choice.removeAllRanges()
         let result
         try {
-          result = await carrySelection(entry.text, t('ask.seedNote'))
+          result = await carrySelection(
+            entry.text,
+            t('ask.seedTitle'),
+            presetRef.current === null ? t('preset.default') : presetRef.current,
+          )
         } catch (error) {
           result = { outcome: 'failed', reason: messageOf(error) }
         }
@@ -1264,7 +1275,14 @@ window.__ModuleLoader__.load({
             getModels: store === null ? () => EMPTY_MODELS : () => store.getSnapshot(),
             subscribeModels: store === null ? () => () => {} : listener => store.subscribe(listener),
             sidebar: () => sidebarState(ctx),
-            carrySelection: (text, note) => carryToSidechat(ctx, sidebarState(ctx).service, sessionId, text, note),
+            carrySelection: (text, title, preset) => carryToSidechat(
+              ctx,
+              sidebarState(ctx).service,
+              sessionId,
+              text,
+              title,
+              preset,
+            ),
             currentLang: () => {
               try {
                 const snapshot = ctx.locale.getSnapshot()

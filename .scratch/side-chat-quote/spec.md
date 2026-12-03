@@ -58,7 +58,7 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 1. 记录选中文本，清空 DOM 选区，关闭选区胶囊。
 2. `service.isTabEnabled('sidechat')` 为 false 时直接失败（`tab-disabled`）——先查再建，避免留下孤儿子会话。
 3. `ctx.layout.openRightbar(false, false)` 确保右栏挂载。
-4. 取选中文本为 `question`：每行前置 `> ` 的引用块 + `ask.seedNote`（"请先确认收到，等我的提问"）。
+4. 组首问：`ask.seedTitle`（「关于这段选中的内容：」，兼作线程标题）→ 空行 → 每行前置 `> ` 的引用块 → 空行 → 当前预设（与「解释」共用 `presetRef`，缺省用 `preset.default`）。`sidechat.start` 没有 system 通道，预设只能作为用户文本随行。
 5. **以首问创建子会话**：`POST <service.hostRouteUrl('sidebar/api/sidechat.start')>`，body `{ sessionId, question }`；宿主会先受理边界提示与这条首问，并把线程标题改成 `Side: <question>`；从 `{ ok, value: { childId } }` 读子会话 id。
 6. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat', meta: { threadId } }, { sessionId })`，再 `service.activateTab(tabId, { sessionId })`。带着 `meta` 打开时上游不会再自建。
 7. 返回 `seeded`。
@@ -91,7 +91,7 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 ## Success Criteria（新增，编号接 V1 的 12 条）
 
 13. **双按钮**：宿主浮层路径与独立胶囊路径都同时出现「解释」「追问」，且永远排在「引用文本」之后。
-14. **可用**：装好 `dsh-better-sidebar ≥ 0.32.1` 时点「追问」→ 右栏出现一个「侧边对话」页签，其第一条用户消息是选中文本的 `> ` 引用块 + `ask.seedNote`，线程标题为该首问派生。
+14. **可用**：装好 `dsh-better-sidebar ≥ 0.32.1` 时点「追问」→ 右栏出现一个「侧边对话」页签；其第一条用户消息为 `ask.seedTitle` + `> ` 引用块 + 当前预设，线程标题取自首行。
 15. **上下文**：在侧边对话里提问，回答能引用父对话里未在选中文本中出现的细节（证明继承生效）。
 16. **禁用**：卸载或降级 better-sidebar 后，按钮为禁用态，`title` 说明原因与所需版本；「解释」仍可正常使用。
 17. **失败**：`sidechat.start` 失败或页签被禁用 → 红条「侧边对话未就绪：<原因>」，且选中文本已在剪贴板。

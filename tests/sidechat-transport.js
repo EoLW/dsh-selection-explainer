@@ -138,7 +138,8 @@ function boot(options) {
   return { ctx, calls, face, mod }
 }
 
-const note = '（以上是我选中的内容。）'
+const title = '关于这段选中的内容：'
+const preset = '你是术语讲解助手，用简体中文回答。'
 
 // ---- assertions -------------------------------------------------------------
 ;(async () => {
@@ -196,14 +197,15 @@ const note = '（以上是我选中的内容。）'
   // 5. happy path: the host route seeds the selection, the tab is bound to it
   {
     const { face, calls } = boot({ version: '0.32.1', childId: 'child-7' })
-    const result = await face.carrySelection('winget install', note)
+    const result = await face.carrySelection('winget install', title, preset)
     check('seeded: outcome', result.outcome === 'seeded', JSON.stringify(result))
     check('seeded: created through the host route', calls.fetched.length === 1
       && calls.fetched[0].url === 'http://dsh.local/sidebar/api/sidechat.start', JSON.stringify(calls.fetched))
     const body = JSON.parse(calls.fetched[0].body)
     check('seeded: asks for the parent session', body.sessionId === 'session-1', JSON.stringify(body))
-    check('seeded: quota block carries the selection', body.question.startsWith('> winget install'), body.question)
-    check('seeded: note follows the quote', body.question.endsWith(note), body.question)
+    check('seeded: title line first', body.question.startsWith(title), body.question)
+    check('seeded: quote block follows the title', body.question.includes('\n\n> winget install\n\n'), body.question)
+    check('seeded: preset carried as user text', body.question.endsWith(preset), body.question)
     check('seeded: one tab', calls.openTab.length === 1, String(calls.openTab.length))
     const seed = calls.openTab[0].seed
     check('seeded: tab type', seed.type === 'sidechat', String(seed.type))
@@ -214,13 +216,13 @@ const note = '（以上是我选中的内容。）'
     check('seeded: right bar opened', calls.openRightbar === 1)
   }
 
-  // 5b. a multi-line selection becomes one quoted line per source line
+  // 5b. a multi-line selection becomes one quoted line per source line; an empty
+  //     title and preset leave a bare quote block
   {
     const { face, calls } = boot({ version: '0.32.1', childId: 'child-7' })
-    await face.carrySelection('first\nsecond', '')
+    await face.carrySelection('first\nsecond', '', '')
     const body = JSON.parse(calls.fetched[0].body)
-    check('multi-line: every line quoted', body.question.startsWith('> first\n> second'), body.question)
-    check('multi-line: empty note adds nothing', body.question === '> first\n> second', body.question)
+    check('multi-line: every line quoted', body.question === '> first\n> second', body.question)
   }
 
   // 6. the host route refuses -> failed with a timeout, text kept on the clipboard
@@ -228,7 +230,7 @@ const note = '（以上是我选中的内容。）'
     const writes = []
     const { face, calls } = boot({ version: '0.32.1', childId: '' })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
-    const result = await face.carrySelection('orphan', note)
+    const result = await face.carrySelection('orphan', title, preset)
     check('timeout: failed', result.outcome === 'failed', JSON.stringify(result))
     check('timeout: reason', result.reason === 'timeout', String(result.reason))
     check('timeout: clipboard kept', writes[0] === 'orphan', String(writes[0]))
@@ -240,7 +242,7 @@ const note = '（以上是我选中的内容。）'
     const writes = []
     const { face, calls } = boot({ version: '0.32.1', childId: 'child-7', tabEnabled: false })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
-    const result = await face.carrySelection('disabled tab', note)
+    const result = await face.carrySelection('disabled tab', title, preset)
     check('tab disabled: failed', result.outcome === 'failed', JSON.stringify(result))
     check('tab disabled: reason', result.reason === 'tab-disabled', String(result.reason))
     check('tab disabled: no route call', calls.fetched.length === 0)
@@ -251,7 +253,7 @@ const note = '（以上是我选中的内容。）'
   // 8. one carry never touches the explain endpoint
   {
     const { face, calls } = boot({ version: '0.32.1', childId: 'child-7' })
-    await face.carrySelection('offline', note)
+    await face.carrySelection('offline', title, preset)
     const foreign = calls.fetched.filter(entry => !entry.url.endsWith('/sidebar/api/sidechat.start'))
     check('no foreign requests', foreign.length === 0, JSON.stringify(foreign))
   }
@@ -259,7 +261,7 @@ const note = '（以上是我选中的内容。）'
   // 9. no composer plumbing is left: the carry must not reach for a draft
   {
     const { face } = boot({ version: '0.32.1', childId: 'child-7' })
-    const result = await face.carrySelection('composer free', note)
+    const result = await face.carrySelection('composer free', title, preset)
     check('composer free: still seeded', result.outcome === 'seeded', JSON.stringify(result))
   }
 
@@ -267,7 +269,7 @@ const note = '（以上是我选中的内容。）'
   for (const key of [
     'action.ask', 'action.askTitle',
     'ask.unavailable.missing', 'ask.unavailable.outdated', 'ask.unavailable.error',
-    'ask.seedNote', 'ask.done', 'ask.noSelection', 'ask.notReady',
+    'ask.seedTitle', 'ask.done', 'ask.noSelection', 'ask.notReady',
     'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled',
   ]) {
     const hits = source.split("'" + key + "':").length - 1

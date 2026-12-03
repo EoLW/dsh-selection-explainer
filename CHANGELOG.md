@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.8.5 - 2026-12-03
+
+- The seeded first message now opens with a short readable line ("关于这段选中的
+  内容：") instead of the raw quote. The host derives the thread title from that
+  message, so the tab is readable now.
+- The prompt preset rides along in the same message. `sidechat.start` has no
+  system-prompt channel, so the preset is user text — the first answer then
+  follows the same instruction the explain card uses, and the custom preset is
+  honoured rather than the upstream default.
+
 ## 0.8.4 - 2026-12-03
 
 - Change: the selection now becomes the side chat's **first user message**,
