@@ -649,6 +649,10 @@ window.__ModuleLoader__.load({
     let retentionCtx = null
     let retentionService = null
     let retentionSession = ''
+    /** Why the last archive attempt did nothing; surfaced nowhere but debugging. */
+    let lastArchiveError = ''
+    /** Whether the thread has ever been seen in the visible list. */
+    let seenListed = false
 
     /** Keep the periodic retention check running for the current page. */
     function startRetention(ctx, service, sessionId) {
@@ -667,12 +671,33 @@ window.__ModuleLoader__.load({
     async function archiveThread(ctx, threadId) {
       if (threadId === '') return
       try {
-        const workspaces = ctx.workspaces
+        // `workspaces` is not in this plugin's inject list, so read it optionally.
+        const workspaces = typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined
         if (workspaces !== undefined && workspaces !== null && typeof workspaces.archiveSession === 'function') {
           await workspaces.archiveSession(threadId, { stopActivity: true })
+          lastArchiveError = ''
+          publishDebug()
+          return
         }
-      } catch (_noArchive) {
-        // Archiving is best effort; the thread is then only reachable by its tab.
+        lastArchiveError = 'no workspaces service'
+      } catch (error) {
+        lastArchiveError = messageOf(error)
+      }
+      publishDebug()
+    }
+
+    /** Leave a breadcrumb for a human with devtools open. */
+    function publishDebug() {
+      try {
+        if (typeof window !== 'undefined') {
+          window.__selectionExplainer = {
+            lastArchiveError,
+            lastThreadId,
+            listed: seenListed,
+          }
+        }
+      } catch (_noWindow) {
+        // Nothing to publish to.
       }
     }
 
@@ -766,19 +791,26 @@ window.__ModuleLoader__.load({
         const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
         const snapshot = list === undefined ? undefined : list.getSnapshot()
         if (snapshot !== undefined && snapshot !== null && snapshot.byId !== undefined) {
-          listed = Object.values(snapshot.byId).some(row => (
-            row !== null && row !== undefined
-            && row.id === handle.threadId
-            && row.parentSessionId === sessionId
-          ))
+          listed = Object.values(snapshot.byId).some(row => {
+            if (row === null || row === undefined || row.id !== handle.threadId) return false
+            const parent = row.parentSessionId ?? (row.parentSession === null ? undefined : row.parentSession)
+            return parent === undefined || parent === sessionId
+          })
         }
       } catch (_noList) {
         listed = true
       }
-      if (listed) return
+      if (listed) {
+        seenListed = true
+        return
+      }
+      // Absence only means something once the thread was actually listed: before
+      // the list catches up, a missing row is just "not loaded yet".
+      if (!seenListed) return
       handle.settle()
       if (lastThreadHandle === handle) lastThreadHandle = null
       lastThreadId = ''
+      seenListed = false
       void archiveThread(ctx, handle.threadId)
     }
 
@@ -810,6 +842,7 @@ window.__ModuleLoader__.load({
       if (lastThreadHandle !== null) lastThreadHandle.settle()
       lastThreadHandle = null
       lastThreadId = threadId
+      seenListed = false
       // Same id shape the upstream descriptor mints, so its tab bookkeeping
       // (dedupe, reattach, close) sees an ordinary side chat rather than a stranger.
       const tabId = 'sidechat:' + threadId

@@ -158,6 +158,7 @@ function boot(options) {
         if (options.serviceThrows === true) throw new Error('no service')
         return service
       }
+      if (name === 'workspaces') return ctx.workspaces
       return undefined
     },
     layout: { openRightbar: () => { calls.openRightbar += 1 } },

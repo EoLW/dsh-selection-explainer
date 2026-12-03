@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.8.9 - 2026-12-03
+
+- Fix: archiving never ran. The code read `ctx.workspaces`, but `workspaces` is
+  not in this plugin's `inject` list, so the property is undefined and every
+  archive was a silent no-op. It now resolves through `ctx.get('workspaces')`.
+- The retention check only retires a thread after it has been seen in the visible
+  list at least once — before the list catches up, a missing row means "not
+  loaded yet", not "gone".
+- `window.__selectionExplainer` carries the last archive outcome for debugging.
+
 ## 0.8.8 - 2026-12-03
 
 - Closing a side chat now really retires its thread. Upstream's close handler
