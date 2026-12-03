@@ -72,6 +72,43 @@ better-sidebar 的非资源型页签走的是 `surface.openTab({ kind: 'sidechat
 
 
 
+## 附二：关闭后重开仍回到旧追问 —— 上游两处硬限制（2026-12-03 实测）
+
+现象：追问一次 → 关掉页签 × → 点「侧边对话(beta)」→ 又回到上一次追问的对话。
+
+实测证据（`window.__selectionExplainerDump()`）：
+
+```
+rename: { ok: false, error: RemoteError: session "…" is owned by subagent routing }
+rows: [{ id: "…", title: "Side: …", side: true, archived: true }]
+remembered: "…"   // 与旧线程 id 相同
+```
+
+两条限制叠在一起：
+
+1. **客户端无法给子会话改名**：`binding.session.rename()` 返回 `RemoteError: … is owned by subagent routing`。所以"改名去掉 `Side: ` 前缀让它脱离候选集"这条思路不可行。
+2. **重挂的短路判断**（`lib/client.js:30074-30077`）：
+
+   ```js
+   const remembered = lastSidechatThread(scope.sessionId)
+   if (remembered !== undefined && (threads.length === 0 || threads.some(row => row.id === remembered)))
+     return remembered
+   ```
+
+   `threads` = 未归档的 `Side: ` 行。把旧线程全部归档后 `threads.length === 0`，条件照样成立，于是返回记住的旧 id——**归档反而保证了它被接回来**。
+
+   另外 `lastSidechatThread` 读的是模块内的 `lastThreadBySession` Map（`lib/client.js:29283`），只有页面加载时才从 localStorage 灌入；插件从外部删 localStorage 在本次会话内无效。
+
+**建议的上游修法（一行）**：
+
+```js
+if (remembered !== undefined && threads.some(row => row.id === remembered)) return remembered
+```
+
+即"记住的 id 必须仍是一条可见侧边对话"，否则走 `newestThreadId(threads)` / 新建。这正是本插件无法从外部修正的那一行。
+
+**本插件的现状**：归档 + 清扫仍在做（阻止线程在列表/上下文里堆积），但"关掉再开必须空白"在上游修掉这一行之前无法保证。README 已把它写成已知限制。
+
 ## 不做 fork 的理由（记录在案）
 
 - fork 后 **不能与原包并存**：同 plugin id、同 `betterSidebar` service key，用户必须卸载原版。

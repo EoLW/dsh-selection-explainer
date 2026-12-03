@@ -707,6 +707,11 @@ window.__ModuleLoader__.load({
 
     /**
      * Rename the thread so it stops counting as a side chat.
+     *
+     * Kept for the archive path, but it cannot succeed: a subagent-owned session
+     * answers `RemoteError: … is owned by subagent routing`, so the `Side: ` prefix
+     * is out of a client plugin's reach. See issues/06 for the upstream one-liner
+     * that would let a closed chat stay closed.
      * @returns whether the rename landed.
      */
     async function retitleThread(ctx, threadId, nextTitle) {
