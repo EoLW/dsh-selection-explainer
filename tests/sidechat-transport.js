@@ -99,7 +99,7 @@ function loadModule(intervals = []) {
 
 /** Boot the plugin with one fake context and return the slot face. */
 function boot(options) {
-  const calls = { openTab: [], activateTab: [], openRightbar: 0, fetched: [], archived: [] }
+  const calls = { openTab: [], activateTab: [], openRightbar: 0, fetched: [], archived: [], renamed: [] }
   const intervals = []
   const service = options.service === null ? undefined : {
     version: options.version,
@@ -148,6 +148,18 @@ function boot(options) {
     },
     scope: () => undefined,
     binding: () => undefined,
+    retain: id => ({
+      ready: Promise.resolve({
+        ctx: {},
+        session: {
+          rename: title => {
+            calls.renamed.push({ id: String(id), title })
+            return Promise.resolve({ ok: true, value: { title } })
+          },
+        },
+      }),
+      release: () => {},
+    }),
   }
 
   const ctx = {
@@ -159,6 +171,7 @@ function boot(options) {
         return service
       }
       if (name === 'workspaces') return ctx.workspaces
+      if (name === 'sessions') return ctx.sessions
       return undefined
     },
     layout: { openRightbar: () => { calls.openRightbar += 1 } },
@@ -184,6 +197,7 @@ function boot(options) {
 
 const title = '关于这段选中的内容：'
 const preset = '你是术语讲解助手，用简体中文回答。'
+const retired = '已结束的追问'
 
 // ---- assertions -------------------------------------------------------------
 ;(async () => {
@@ -274,8 +288,10 @@ const preset = '你是术语讲解助手，用简体中文回答。'
     const { face, calls } = boot({ version: '0.32.1', childIds: ['c1', 'c2'] })
     await face.carrySelection('one', title, preset)
     check('retire: first carry archives nothing', calls.archived.length === 0, JSON.stringify(calls.archived))
-    await face.carrySelection('two', title, preset)
+    await face.carrySelection('two', title, preset, retired)
     check('retire: previous thread archived', calls.archived.length === 1 && calls.archived[0].id === 'c1', JSON.stringify(calls.archived))
+    check('retire: previous thread retitled first', calls.renamed.length === 1
+      && calls.renamed[0].id === 'c1' && calls.renamed[0].title === retired, JSON.stringify(calls.renamed))
     check('retire: asks to stop its activity', calls.archived[0].stop === true)
     check('retire: current thread kept', calls.archived.every(entry => entry.id !== 'c2'))
     check('retire: second tab bound to the new child', calls.openTab[1].seed.meta.threadId === 'c2', JSON.stringify(calls.openTab[1].seed.meta))
@@ -357,7 +373,7 @@ const preset = '你是术语讲解助手，用简体中文回答。'
     'ask.unavailable.missing', 'ask.unavailable.outdated', 'ask.unavailable.error',
     'ask.seedTitle', 'ask.done', 'ask.noSelection', 'ask.notReady',
     'preset.default', 'preset.ask.default',
-    'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled',
+    'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled', 'ask.archivedTitle',
   ]) {
     const hits = source.split("'" + key + "':").length - 1
     check('dictionary x3: ' + key, hits === 3, String(hits))

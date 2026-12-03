@@ -34,6 +34,7 @@ window.__ModuleLoader__.load({
       'ask.reason.timeout': '子会话没有在预期时间内创建',
       'ask.reason.unknown': '未知原因',
       'ask.reason.tabDisabled': '侧边对话页签已在侧边栏设置里关闭',
+      'ask.archivedTitle': '已结束的追问',
       'ask.done': '已把选中文本放进侧边对话',
       'ask.noSelection': '没有读到选中的文本，请重新选择',
       'panel.loading': '正在结合上下文解释…',
@@ -73,6 +74,7 @@ window.__ModuleLoader__.load({
       'ask.reason.timeout': 'the child session did not start in time',
       'ask.reason.unknown': 'unknown reason',
       'ask.reason.tabDisabled': 'the side-chat tab is disabled in the sidebar settings',
+      'ask.archivedTitle': 'Ended side chat',
       'ask.done': 'Selection placed in the side chat',
       'ask.noSelection': 'No selected text was readable; select again',
       'panel.loading': 'Explaining with the conversation context…',
@@ -112,6 +114,7 @@ window.__ModuleLoader__.load({
       'ask.reason.timeout': '子セッションが時間内に作成されませんでした',
       'ask.reason.unknown': '不明な理由',
       'ask.reason.tabDisabled': 'サイドバー設定でサイドチャットのタブが無効です',
+      'ask.archivedTitle': '終了したサイドチャット',
       'ask.done': '選択したテキストをサイドチャットに入れました',
       'ask.noSelection': '選択したテキストを読み取れませんでした。選び直してください',
       'panel.loading': '文脈を踏まえて解説しています…',
@@ -651,6 +654,8 @@ window.__ModuleLoader__.load({
     let retentionSession = ''
     /** Why the last archive attempt did nothing; surfaced nowhere but debugging. */
     let lastArchiveError = ''
+    /** Title a retired thread gets, so it stops counting as a side chat. */
+    let archivedThreadTitle = 'Ended side chat'
     /** Whether the thread has ever been seen in the visible list. */
     let seenListed = false
 
@@ -667,34 +672,86 @@ window.__ModuleLoader__.load({
       }, SIDECHAT_RETENTION_MS)
     }
 
-    /** Archive one thread so it leaves every list and every context. */
+    /**
+     * Drop a thread out of the side-chat machinery. Upstream decides what is a side
+     * chat by title (`displayTitle.startsWith('Side: ')`), and its "reattach the
+     * newest thread" path only looks at those rows — archiving alone did not stop a
+     * closed chat from coming back. Renaming first makes the thread ineligible;
+     * archiving then takes it out of every list.
+     */
     async function archiveThread(ctx, threadId) {
       if (threadId === '') return
+      await retitleThread(ctx, threadId)
       try {
         // `workspaces` is not in this plugin's inject list, so read it optionally.
         const workspaces = typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined
         if (workspaces !== undefined && workspaces !== null && typeof workspaces.archiveSession === 'function') {
           await workspaces.archiveSession(threadId, { stopActivity: true })
           lastArchiveError = ''
-          publishDebug()
+          publishDebug(ctx, threadId)
           return
         }
         lastArchiveError = 'no workspaces service'
       } catch (error) {
         lastArchiveError = messageOf(error)
       }
-      publishDebug()
+      publishDebug(ctx, threadId)
+    }
+
+    /**
+     * Rename the thread so it stops counting as a side chat.
+     * @returns whether the rename landed.
+     */
+    async function retitleThread(ctx, threadId) {
+      try {
+        const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : undefined
+        if (sessions === undefined || sessions === null || typeof sessions.retain !== 'function') return false
+        const reference = sessions.retain(threadId, { source: 'controllerOperation' })
+        try {
+          const binding = await reference.ready
+          if (binding === undefined || binding === null || binding.session === undefined) return false
+          const renamed = await binding.session.rename(archivedThreadTitle)
+          return renamed !== null && renamed !== undefined && renamed.ok === true
+        } finally {
+          try {
+            if (typeof reference.release === 'function') reference.release()
+          } catch (_releaseFailed) {
+            // Nothing left to release.
+          }
+        }
+      } catch (_noRename) {
+        return false
+      }
     }
 
     /** Leave a breadcrumb for a human with devtools open. */
-    function publishDebug() {
+    function publishDebug(ctx, threadId) {
       try {
-        if (typeof window !== 'undefined') {
-          window.__selectionExplainer = {
-            lastArchiveError,
-            lastThreadId,
-            listed: seenListed,
-          }
+        if (typeof window === 'undefined') return
+        let archivedIds = []
+        let listedAfter = 'unknown'
+        try {
+          const workspaces = typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined
+          const snapshot = workspaces === undefined || workspaces === null
+            ? undefined : workspaces.list?.getSnapshot?.()
+          if (snapshot !== undefined && snapshot !== null) archivedIds = Array.from(snapshot.archivedSessionIds ?? [])
+        } catch (_noArchiveList) {
+          archivedIds = []
+        }
+        try {
+          const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
+          const snapshot = list === undefined ? undefined : list.getSnapshot()
+          listedAfter = snapshot === undefined || snapshot === null || snapshot.byId === undefined
+            ? 'unknown' : String(threadId in snapshot.byId)
+        } catch (_noList) {
+          listedAfter = 'unknown'
+        }
+        window.__selectionExplainer = {
+          lastArchiveError,
+          lastThreadId,
+          archived: archivedIds.includes(String(threadId)),
+          archivedCount: archivedIds.length,
+          listedAfter,
         }
       } catch (_noWindow) {
         // Nothing to publish to.
@@ -814,7 +871,8 @@ window.__ModuleLoader__.load({
       void archiveThread(ctx, handle.threadId)
     }
 
-    async function carryToSidechat(ctx, service, sessionId, text, title, preset) {
+    async function carryToSidechat(ctx, service, sessionId, text, title, preset, retiredTitle) {
+      if (typeof retiredTitle === 'string' && retiredTitle !== '') archivedThreadTitle = retiredTitle
       // A carry that never lands must still leave the selection recoverable.
       const giveUp = async reason => {
         await writeClipboard(text)
@@ -1106,6 +1164,7 @@ window.__ModuleLoader__.load({
             entry.text,
             t('ask.seedTitle'),
             t('preset.ask.default'),
+            t('ask.archivedTitle'),
           )
         } catch (error) {
           result = { outcome: 'failed', reason: messageOf(error) }
@@ -1466,13 +1525,14 @@ window.__ModuleLoader__.load({
             getModels: store === null ? () => EMPTY_MODELS : () => store.getSnapshot(),
             subscribeModels: store === null ? () => () => {} : listener => store.subscribe(listener),
             sidebar: () => sidebarState(ctx),
-            carrySelection: (text, title, preset) => carryToSidechat(
+            carrySelection: (text, title, preset, retiredTitle) => carryToSidechat(
               ctx,
               sidebarState(ctx).service,
               sessionId,
               text,
               title,
               preset,
+              retiredTitle,
             ),
             currentLang: () => {
               try {

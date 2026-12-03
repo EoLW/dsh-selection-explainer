@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.8.10 - 2026-12-03
+
+- Fix: archiving alone did not stop a closed side chat from coming back with its
+  old transcript. Upstream decides what counts as a side chat by title
+  (`displayTitle.startsWith('Side: ')`) and its "reattach the newest thread" path
+  only walks those rows, so a retired thread is now **retitled first**
+  (`ask.archivedTitle`) and archived second. The rename is the step that actually
+  removes it from the reattach candidate set.
+- `window.__selectionExplainer` now reports `archived`, `archivedCount` and
+  `listedAfter` alongside the error, so a failed retirement names its own cause.
+
 ## 0.8.9 - 2026-12-03
 
 - Fix: archiving never ran. The code read `ctx.workspaces`, but `workspaces` is
