@@ -1,6 +1,6 @@
-// Side-chat carry: probe branches, tab/thread shape, and the three fallbacks.
-// Drives the real client module through its slot `inject` face, so no React
-// render is involved: `sidebar()` and `carrySelection()` are the contract.
+// Side-chat carry: probe branches, thread creation, composer wait, and the three
+// fallbacks. Drives the real client module through its slot `inject` face, so no
+// React render is involved: `sidebar()` and `carrySelection()` are the contract.
 const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
@@ -29,7 +29,7 @@ function makeWindow() {
     },
     innerWidth: 1280,
     innerHeight: 900,
-    // Immediate timers keep the 50-poll wait loop bounded in wall-clock time.
+    // Immediate timers keep the poll loops bounded in wall-clock time.
     setTimeout: fn => { fn(); return 0 },
     clearTimeout: () => {},
     requestAnimationFrame: () => 0,
@@ -96,7 +96,7 @@ function loadModule() {
 
 /** Boot the plugin with one fake context and return the slot face. */
 function boot(options) {
-  const calls = { openTab: [], activateTab: [], openRightbar: 0, emitted: [], inserted: [] }
+  const calls = { openTab: [], activateTab: [], openRightbar: 0, emitted: [], inserted: [], fetched: [] }
   const tabs = []
   const thread = { id: '' }
   let polls = 0
@@ -124,9 +124,11 @@ function boot(options) {
 
   const service = options.service === null ? undefined : {
     version: options.version,
+    hostRouteUrl: route => 'http://dsh.local/' + route,
+    isTabEnabled: () => options.tabEnabled !== false,
     openTab(seed, scope) {
       calls.openTab.push({ seed, scope })
-      tabs.push({ id: seed.id, type: 'sidechat', meta: options.bindsThread === true ? { autoCreate: true } : undefined })
+      tabs.push({ id: seed.id, type: 'sidechat', meta: seed.meta ?? { autoCreate: true } })
     },
     activateTab(id) { calls.activateTab.push(id) },
     getSnapshot() {
@@ -137,6 +139,15 @@ function boot(options) {
       }
       return { sessionId: 'session-1', state: { bottomSplits: { kind: 'leaf', id: 'pane-1', tabs, active: '' } } }
     },
+  }
+
+  const childId = options.childId ?? ''
+  global.fetch = async (url, init) => {
+    calls.fetched.push({ url: String(url), body: init === undefined ? '' : String(init.body) })
+    const payload = childId === ''
+      ? { ok: false, error: { code: 'unavailable', message: 'no side chat' } }
+      : { ok: true, value: { childId } }
+    return { ok: true, json: async () => payload }
   }
 
   const ctx = {
@@ -152,7 +163,7 @@ function boot(options) {
     },
     layout: { openRightbar: () => { calls.openRightbar += 1 } },
     sessions: {
-      scope: id => (id === thread.id ? actx : undefined),
+      scope: id => (id === thread.id || (childId !== '' && id === childId) ? actx : undefined),
       binding: () => undefined,
     },
     slots: {
@@ -221,22 +232,25 @@ function boot(options) {
     check('supported: available', face.sidebar().available === true)
   }
 
-  // 5. happy path: tab opened, child bound, quote chip inserted, nothing sent
+  // 5. happy path: child minted by the host route, tab seeded with it, chip in
+  //    that child's composer, nothing sent
   {
     const { face, calls } = boot({
       version: '0.32.1',
-      bindsThread: true,
+      childId: 'child-7',
       chipResult: true,
-      threadId: 'child-7',
       draft: 'hello',
     })
     const result = await face.carrySelection('winget install')
     check('chip: outcome', result.outcome === 'chip', JSON.stringify(result))
+    check('chip: created through the host route', calls.fetched.length === 1
+      && calls.fetched[0].url === 'http://dsh.local/sidebar/api/sidechat.start', JSON.stringify(calls.fetched))
+    check('chip: route asked for the parent session', calls.fetched[0].body.includes('session-1'))
     check('chip: one tab', calls.openTab.length === 1, String(calls.openTab.length))
     const seed = calls.openTab[0].seed
     check('chip: tab type', seed.type === 'sidechat', String(seed.type))
     check('chip: tab id is ours', typeof seed.id === 'string' && seed.id.startsWith('selection-explainer:'), String(seed.id))
-    check('chip: no meta (upstream mints)', seed.meta === undefined)
+    check('chip: tab seeded with the child', seed.meta !== undefined && seed.meta.threadId === 'child-7', JSON.stringify(seed.meta))
     check('chip: scoped to the parent session', calls.openTab[0].scope.sessionId === 'session-1')
     check('chip: tab activated', calls.activateTab.length === 1)
     check('chip: right bar opened', calls.openRightbar === 1)
@@ -252,7 +266,7 @@ function boot(options) {
 
   // 6. chip refused -> plain text into the same composer
   {
-    const { face, calls } = boot({ version: '0.32.1', bindsThread: true, chipResult: false })
+    const { face, calls } = boot({ version: '0.32.1', childId: 'child-7', chipResult: false })
     const result = await face.carrySelection('some text')
     check('text: outcome', result.outcome === 'text', JSON.stringify(result))
     check('text: emitted once', calls.emitted.length === 1, String(calls.emitted.length))
@@ -263,52 +277,77 @@ function boot(options) {
   // 7. chip and text both refused -> clipboard
   {
     const writes = []
-    const { face } = boot({ version: '0.32.1', bindsThread: true, chipResult: false, emitThrows: true })
+    const { face } = boot({ version: '0.32.1', childId: 'child-7', chipResult: false, emitThrows: true })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
     const result = await face.carrySelection('keep me')
     check('clipboard: outcome', result.outcome === 'clipboard', JSON.stringify(result))
     check('clipboard: exact text', writes[0] === 'keep me', String(writes[0]))
   }
 
-  // 8. the tab never binds a child -> reported as a timeout, text kept safe
+  // 8. the host route refuses and the tab never binds -> timeout, text kept safe
   {
     const writes = []
-    const { face } = boot({ version: '0.32.1', bindsThread: false, chipResult: true })
+    const { face, calls } = boot({ version: '0.32.1', childId: '', bindsThread: false })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
     const result = await face.carrySelection('orphan')
     check('timeout: failed', result.outcome === 'failed', JSON.stringify(result))
     check('timeout: reason', result.reason === 'timeout', String(result.reason))
     check('timeout: clipboard kept', writes[0] === 'orphan', String(writes[0]))
+    check('timeout: tab not seeded', calls.openTab[0].seed.meta === undefined)
+  }
+
+  // 8b. the tab binds its own child late -> that id is used
+  {
+    const { face, calls } = boot({
+      version: '0.32.1',
+      childId: '',
+      bindsThread: true,
+      bindAfter: 2,
+      threadId: 'child-9',
+      chipResult: true,
+    })
+    const result = await face.carrySelection('late child')
+    check('late bind: outcome', result.outcome === 'chip', JSON.stringify(result))
+    check('late bind: composer is the bound child', calls.inserted.length === 1)
   }
 
   // 9. the composer never appears -> clipboard instead of a broken chip
   {
     const writes = []
-    const { face } = boot({ version: '0.32.1', bindsThread: true, noComposer: true })
+    const { face } = boot({ version: '0.32.1', childId: 'child-7', noComposer: true })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
     const result = await face.carrySelection('no composer')
     check('no composer: clipboard', result.outcome === 'clipboard', JSON.stringify(result))
     check('no composer: text', writes[0] === 'no composer')
   }
 
-  // 10. one carry never touches the network
+  // 10. the tab type is switched off in the settings -> no thread, no tab
   {
-    const { face, calls } = boot({ version: '0.32.1', bindsThread: true, chipResult: true })
-    let fetched = 0
-    const original = global.fetch
-    global.fetch = () => { fetched += 1; return Promise.reject(new Error('no network')) }
-    await face.carrySelection('offline')
-    global.fetch = original
-    check('offline: no host request', fetched === 0, String(fetched))
-    check('offline: single tab', calls.openTab.length === 1)
+    const writes = []
+    const { face, calls } = boot({ version: '0.32.1', childId: 'child-7', tabEnabled: false })
+    global.navigator.clipboard.writeText = async text => { writes.push(text) }
+    const result = await face.carrySelection('disabled tab')
+    check('tab disabled: failed', result.outcome === 'failed', JSON.stringify(result))
+    check('tab disabled: reason', result.reason === 'tab-disabled', String(result.reason))
+    check('tab disabled: no route call', calls.fetched.length === 0)
+    check('tab disabled: no tab opened', calls.openTab.length === 0)
+    check('tab disabled: clipboard kept', writes[0] === 'disabled tab')
   }
 
-  // 11. every new user-facing string exists in all three dictionaries
+  // 11. one carry never touches the explain endpoint
+  {
+    const { face, calls } = boot({ version: '0.32.1', childId: 'child-7', chipResult: true })
+    await face.carrySelection('offline')
+    const foreign = calls.fetched.filter(entry => !entry.url.endsWith('/sidebar/api/sidechat.start'))
+    check('no foreign requests', foreign.length === 0, JSON.stringify(foreign))
+  }
+
+  // 12. every new user-facing string exists in all three dictionaries
   for (const key of [
     'action.ask', 'action.askTitle',
     'ask.unavailable.missing', 'ask.unavailable.outdated', 'ask.unavailable.error',
-    'ask.copied', 'ask.clipboard', 'ask.notReady',
-    'ask.reason.timeout', 'ask.reason.unknown',
+    'ask.copied', 'ask.clipboard', 'ask.notReady', 'ask.done', 'ask.noSelection',
+    'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled',
   ]) {
     const hits = source.split("'" + key + "':").length - 1
     check('dictionary x3: ' + key, hits === 3, String(hits))

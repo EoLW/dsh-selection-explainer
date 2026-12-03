@@ -20,4 +20,8 @@
 
 实现中补了一条 ticket 没写但规格 R4 要求的兜底：**建页签失败与等子会话超时也要写剪贴板**，否则"选中的文本丢了"是比"没开成侧边对话"更糟的结果。这条由 `timeout: clipboard kept` 断言覆盖。
 
-测试（`tests/sidechat-transport.js`，46 条断言）用 `vm.runInThisContext` 逐用例重载模块，只驱动 slot `inject` 暴露的 `sidebar()` / `carrySelection()`，不渲染 React：探针四分支、正常路径的调用形状、三条降级、超时、无 composer、以及"全程不触网"。
+测试（`tests/sidechat-transport.js`）用 `vm.runInThisContext` 逐用例重载模块，只驱动 slot `inject` 暴露的 `sidebar()` / `carrySelection()`，不渲染 React：探针四分支、正常路径的调用形状、三条降级、超时、无 composer、以及"不触达其他端点"。
+
+## Answer（0.8.1 追记）
+
+用户实测反馈「没有把选中文本引用到子对话且没有任何提示」，根因是 chip 成功时**完全静默**：把"引用没进去"和"按钮坏了"变成了同一个现象。现在**每次追问都必须有提示**，并按严重度着色：info（默认前景）/ warning `--dsw-alias-state-warn-primary`（纯文本降级、剪贴板）/ error `--dsw-alias-state-error-primary`（未就绪、页签被禁用）。另加两条失败原因：取不到选中文本、页签在侧边栏设置里被关闭。

@@ -24,3 +24,12 @@
 其余按计划：`ctx.sessions.scope(threadId)` → `ctx.get('conversation').input.for(actx)` → `insertReference(chip, { draftRev, start, end })`，`start = end = draft.length`；chip 只有 `ref / label / clipboardText`，**不带 `source` 与 `appearance`**（前者命中上游未注册来源的渲染分支，后者会声明"可打开文件"）。随后 `activateTab` + `ctx.layout.openRightbar(false, false)`。
 
 沿用范围仍未越界：不 fork、不 archive、不请求 `/sidebar/api/*`、不读上游模块。
+
+## Answer（0.8.1 追记）
+
+上面这段在真机上**不成立**，用户第一次实测就暴露了两处：
+
+- `getSnapshot().state` 里读不到 `meta.threadId`——上游在宿主右侧栏集成挂载时把 `openTab` / `updateTab` 都转发给宿主（`lib/client.js:1859-1871`），自己的 store 里根本没有这个页签。表现：再点一次就报「子会话没有在预期时间内创建」。
+- 子会话得先被页签渲染出来，composer 才存在。0.8.0 里一取不到就直接写剪贴板，于是"引用没进去 + 提示也没出现"。
+
+改成：先用 `service.hostRouteUrl('sidebar/api/sidechat.start')` 自己建线程拿 id（`{ok, value:{childId}}`），再 `openTab({ id, type:'sidechat', meta:{ threadId } })`，然后轮询子会话 composer 就绪（最多 2 s）才写引用。旧路径保留为路由不可用时的退路。

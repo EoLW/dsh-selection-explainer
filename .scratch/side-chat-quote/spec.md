@@ -56,12 +56,18 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 点击「追问」后，按序执行；任一步失败进入 R4：
 
 1. 记录选中文本，清空 DOM 选区，关闭选区胶囊。
-2. `ctx.layout.openRightbar(false, false)` 确保右栏挂载（页签必须可见才会自建子会话）。
-3. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat' }, { sessionId })`，再 `service.activateTab(tabId, { sessionId })`。
-4. 轮询 `service.getSnapshot().state.bottomSplits` 的 leaf，读该页签的 `meta.threadId`；上限 **50 次 / 100 ms 一次（≈5 s）**。
-5. `ctx.sessions.scope(threadId)` 取子会话作用域；`ctx.get('conversation').input.for(actx).insertReference(chip, {draftRev, start, end})`，span 取草稿末尾（`start = end = draft.length`）。
+2. `service.isTabEnabled('sidechat')` 为 false 时直接失败（`tab-disabled`）——先查再建，避免留下孤儿子会话。
+3. `ctx.layout.openRightbar(false, false)` 确保右栏挂载。
+4. **自己创建子会话**：`POST <service.hostRouteUrl('sidebar/api/sidechat.start')>`，body `{ sessionId, question: '' }`，从 `{ ok, value: { childId } }` 读子会话 id。
+5. 自造页签 id（`selection-explainer:<随机>`）后 `service.openTab({ id, type: 'sidechat', meta: { threadId } })`，再 `service.activateTab(tabId, { sessionId })`。带着 `meta` 打开时上游不会再自建，也不会重挂已有线程。
+6. 等**子会话的 composer 就绪**：轮询 `ctx.sessions.scope(childId)` → `ctx.get('conversation').input.for(actx)`，直到 `state.getSnapshot().draftRev` 可读；上限 20 × 100 ms = 2 s。
+7. 插入引用片：`insertReference(chip, { draftRev, start, end })`，span 取草稿末尾（`start = end = draft.length`）。
 
-**为什么改读快照（实现后修正）**：`service.getTab()` / `getTabs()` 返回的是**页签类型描述符**，不是已打开的页签（上游 `lib/client.js:1708-1711` 读的是类型注册表），无法据此拿到 `meta.threadId`。上游在页签挂载后异步 `updateTab(tabId, { meta: { threadId } })`，store 快照是当前唯一可观测信号。
+**为什么不再"等上游写回 threadId"（0.8.1 修正）**：`service.getTab()` / `getTabs()` 返回的是**页签类型描述符**，不是已打开页签（上游 `lib/client.js:1708-1711`）。而上游在 `surface`（宿主右侧栏集成）挂载时，`openTab` 与 `updateTab` 都**转发给宿主**、不写自己的 store（`lib/client.js:1859-1871`）——于是"读 store 快照里的 `meta.threadId`"在真实环境里永远读不到，表现为「子会话没有在预期时间内创建」。改由本插件直接建线程后，id 是确定的，不再依赖任何写回。
+
+**为什么先等 composer（0.8.1 修正）**：子会话要先被页签渲染出来，它的 composer 才存在。之前取不到 composer 就直接写剪贴板，于是"引用没进去、提示也没出现"；现在最多等 2 s，拿到才写。
+
+`sidechat.start` 路由不可用时的退路：不带 `meta` 开页签，让上游自建，再按 50 × 100 ms 轮询 store 快照里的 `meta.threadId`（仅当上游用自有 store 渲染时有效）。
 
 引用片形状（对齐上游 `PendingReference`）：
 
@@ -73,21 +79,24 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 - **不传 `source`**：留空即走上游默认 `reference`，避免未注册来源导致渲染异常。
 - 不传 `appearance`：不声明"可打开文件"的外观。
 
-### R4 三级降级与 toast
+### R4 三级降级与分级提示
 
-| 级别 | 触发 | 动作 | toast |
+| 级别 | 触发 | 动作 | 提示（颜色） |
 |---|---|---|---|
-| 1 | `insertReference` 返回 `true` | — | 无 |
-| 2 | 返回 false / 抛错（版本陈旧、提交中、无 chip 通道） | `actx.emit('slash/input-insert-text', { text, span })`，并以 `draftRev` 变化确认生效 | 「未能自动带入选中文本，已复制」 |
-| 3 | 2 也失败 / 无 composer | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」 |
+| 1 | `insertReference` 返回 `true` | — | 「已把选中文本放进侧边对话」（info） |
+| 2 | 返回 false / 抛错（版本陈旧、提交中、无 chip 通道） | `actx.emit('slash/input-insert-text', { text, span })`，并以 `draftRev` 变化确认生效 | 「未能自动带入选中文本，已复制」（warning，黄） |
+| 3 | 2 也失败 / composer 超时 | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」（warning，黄） |
+| 4 | 建页签失败 / 子会话超时 / 页签被禁用 / 取不到选中文本 | 写剪贴板（可选） | 「侧边对话未就绪：<原因>」等（error，红） |
 
-- 建页签失败、等子会话超时、或 composer 取不到：**同样写剪贴板**，再给「侧边对话未就绪：<原因>」。理由是"选中的文本丢了"比"没开成侧边对话"更糟。
-- toast 是新增的 `.dsh-se-toast` 浮层（此前插件没有 toast），只用主题令牌、2.6 s 自动消失，**不新增依赖**。
+- **每次追问都必须有提示**：成功也给一条短提示。0.8.0 里 chip 成功是静默的，于是"引用没进去"和"按钮坏了"在用户看来完全一样——这条规则就是为了消灭这种歧义。
+- 颜色只用主题令牌：warning → `--dsw-alias-state-warn-primary`，error → `--dsw-alias-state-error-primary`，info 用默认前景色。
+- toast 是 `.dsh-se-toast` 浮层，2.6 s 自动消失，**不新增依赖**。
 
 ### R5 零写入边界
 
-- 不调用 `session.prompt`、不写 `plugin:` 记录、**不 fork**、**不 archive**、**不直接请求** `/sidebar/api/*`。
-- 子会话的产生与落盘完全由 `dsh-better-sidebar` 负责；本插件只调其公开 service。
+- 不调用 `session.prompt`、不写 `plugin:` 记录、**不 fork**、**不 archive**、**不 dispose**。
+- 唯一一次主动请求上游的是 `sidechat.start`，URL 必须由 `service.hostRouteUrl()` 生成（复用上游的鉴权与挂载前缀）；其余一律走 service 方法。
+- 子会话的产生与落盘完全由 `dsh-better-sidebar` 负责。
 
 ### R6 只读会话
 
@@ -107,7 +116,7 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 
 **Always**
 
-- 只用 `betterSidebar` service 的公开方法；除**只读地**读取 `getSnapshot().state` 里的页签 `meta.threadId`（目前唯一的可观测信号）外，不触碰其内部模块或私有 state，也不请求 `/sidebar/api/*`。
+- 只用 `betterSidebar` service 的公开方法，加上一次由 `service.hostRouteUrl('sidebar/api/sidechat.start')` 生成 URL 的 POST（创建子会话）；不触碰其内部模块，也不自己在 URL 里拼鉴权。
 - 版本探针失败必须降级，不得让「解释」受连带影响。
 
 **Ask first**

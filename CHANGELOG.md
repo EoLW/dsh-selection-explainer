@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-03
+
+- Fix: "Ask in side chat" produced a side chat with no quote, silently. The child
+  Session is now created up front through the upstream host route, so its id is
+  known instead of being read back from a tab record the host right-rail
+  integration can intercept.
+- Fix: clicking again while a side chat was already open reported "the child
+  session did not start in time". The carry now waits for that child's composer
+  (up to 2s) instead of writing into a draft no view was showing.
+- Every ask now reports its outcome: success (info), degraded to plain text or
+  clipboard (warning, yellow), or failed (error, red). Severity is text colour
+  only, via `--dsw-alias-state-warn-primary` / `--dsw-alias-state-error-primary`.
+- The action is refused up front when the side-chat tab is disabled in the
+  side-bar settings, so no orphan child Session is created.
+
 ## 0.8.0 - 2026-12-03
 
 - Add an "Ask in side chat" action next to "Explain" for selections: it opens a

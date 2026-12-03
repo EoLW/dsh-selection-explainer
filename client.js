@@ -34,6 +34,9 @@ window.__ModuleLoader__.load({
       'ask.notReady': '侧边对话未就绪：{reason}',
       'ask.reason.timeout': '子会话没有在预期时间内创建',
       'ask.reason.unknown': '未知原因',
+      'ask.reason.tabDisabled': '侧边对话页签已在侧边栏设置里关闭',
+      'ask.done': '已把选中文本放进侧边对话',
+      'ask.noSelection': '没有读到选中的文本，请重新选择',
       'panel.loading': '正在结合上下文解释…',
       'panel.error': '解释失败',
       'panel.copy': '复制',
@@ -70,6 +73,9 @@ window.__ModuleLoader__.load({
       'ask.notReady': 'The side chat is not ready: {reason}',
       'ask.reason.timeout': 'the child session did not start in time',
       'ask.reason.unknown': 'unknown reason',
+      'ask.reason.tabDisabled': 'the side-chat tab is disabled in the sidebar settings',
+      'ask.done': 'Selection placed in the side chat',
+      'ask.noSelection': 'No selected text was readable; select again',
       'panel.loading': 'Explaining with the conversation context…',
       'panel.error': 'Explanation failed',
       'panel.copy': 'Copy',
@@ -106,6 +112,9 @@ window.__ModuleLoader__.load({
       'ask.notReady': 'サイドチャットの準備ができていません：{reason}',
       'ask.reason.timeout': '子セッションが時間内に作成されませんでした',
       'ask.reason.unknown': '不明な理由',
+      'ask.reason.tabDisabled': 'サイドバー設定でサイドチャットのタブが無効です',
+      'ask.done': '選択したテキストをサイドチャットに入れました',
+      'ask.noSelection': '選択したテキストを読み取れませんでした。選び直してください',
       'panel.loading': '文脈を踏まえて解説しています…',
       'panel.error': '解説に失敗しました',
       'panel.copy': 'コピー',
@@ -158,6 +167,9 @@ window.__ModuleLoader__.load({
       '--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);',
       'box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);',
       'font:var(--dsw-font-xs-13);white-space:pre-wrap;word-break:break-word}',
+      /* Severity is text colour only: the surface stays the themed layer-2 card. */
+      '.dsh-se-toast[data-severity="warning"]{color:var(--dsw-alias-state-warn-primary)}',
+      '.dsh-se-toast[data-severity="error"]{color:var(--dsw-alias-state-error-primary)}',
       /* Card: the host's floating-surface material (opaque layer, lg radius,
          prominent elevation) plus the themed scrollbar contract. */
       '.dsh-se-card{position:fixed;z-index:1200;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;',
@@ -251,6 +263,8 @@ window.__ModuleLoader__.load({
     const SIDECHAT_POLL = 100
     /** How many polls before the carry gives up: 50 × 100 ms ≈ 5 s. */
     const SIDECHAT_POLLS = 50
+    /** Shorter budget for the child composer: 20 × 100 ms = 2 s. */
+    const SIDECHAT_COMPOSER_POLLS = 20
     /** How long an unavailable side-chat probe stays cached before re-reading. */
     const SIDECHAT_PROBE_TTL = 2000
     /** How long one status toast stays on screen. */
@@ -596,9 +610,8 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The child Session the tab is about to mint. The tab binds it asynchronously
-     * through `updateTab({ meta: { threadId } })`, so the only observable signal
-     * is the store snapshot the service already publishes.
+     * Fallback signal: the child Session the tab minted for itself. Only the
+     * tab's own record carries it, so this is used when the host route refused.
      * @returns the child Session id, or '' when it never appeared.
      */
     async function waitForThread(service, tabId) {
@@ -610,12 +623,73 @@ window.__ModuleLoader__.load({
         } catch (_noSnapshot) {
           return ''
         }
-        const threadId = threadIdOfTab(snapshot === null || snapshot === undefined ? null : snapshot.state, tabId)
+        const state = snapshot === null || snapshot === undefined ? null : snapshot.state
+        const threadId = threadIdOfTab(state, tabId)
         if (threadId !== '') return threadId
         if (attempt === SIDECHAT_POLLS) break
         await sleep(SIDECHAT_POLL)
       }
       return ''
+    }
+
+    /**
+     * Create the child Session ourselves, through the same host route the upstream
+     * client uses. The tab's own auto-create path binds the id via `updateTab`,
+     * which the host right-rail integration may intercept — so the tab record is
+     * not a dependable place to read it back from.
+     * @returns the child Session id, or '' when the route is unavailable.
+     */
+    async function startSidechatThread(service, sessionId) {
+      try {
+        if (typeof service.hostRouteUrl !== 'function') return ''
+        const url = service.hostRouteUrl('sidebar/api/sidechat.start')
+        if (typeof url !== 'string' || url === '') return ''
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ sessionId, question: '' }),
+        })
+        const payload = await response.json().catch(() => null)
+        if (payload === null || payload.ok !== true) return ''
+        const value = payload.value
+        const childId = value === null || value === undefined ? '' : value.childId
+        return typeof childId === 'string' ? childId : ''
+      } catch (_noRoute) {
+        return ''
+      }
+    }
+
+    /** The composer of one Session, or null while that view is not mounted yet. */
+    function composerFor(ctx, sessionId) {
+      try {
+        const actx = ctx.sessions === undefined ? undefined : ctx.sessions.scope(sessionId)
+        if (actx === undefined || actx === null) return null
+        const conversation = ctx.get('conversation')
+        if (conversation === undefined || conversation === null) return null
+        const input = conversation.input.for(actx)
+        if (input === undefined || input === null) return null
+        const snapshot = input.state.getSnapshot()
+        if (snapshot === undefined || snapshot === null || snapshot.draftRev === undefined) return null
+        return { actx, input, snapshot }
+      } catch (_noComposer) {
+        return null
+      }
+    }
+
+    /**
+     * The tab renders the child Session asynchronously, so its composer is only
+     * addressable once that view has mounted. Writing before then silently lands
+     * in a draft nothing is showing.
+     * @returns the composer and its first readable snapshot, or null on timeout.
+     */
+    async function waitForComposer(ctx, sessionId) {
+      for (let attempt = 0; attempt <= SIDECHAT_COMPOSER_POLLS; attempt += 1) {
+        const composer = composerFor(ctx, sessionId)
+        if (composer !== null) return composer
+        if (attempt === SIDECHAT_COMPOSER_POLLS) break
+        await sleep(SIDECHAT_POLL)
+      }
+      return null
     }
 
     /** Put the selection on the clipboard as the last resort. */
@@ -629,9 +703,10 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Carry one selection into a fresh side chat: open the tab, wait for its
-     * child Session, then drop the text in as a quote chip. Degrades to plain
-     * text and finally to the clipboard so the selection is never lost.
+     * Carry one selection into a fresh side chat: create the child Session, open
+     * its tab, wait for that tab's composer, then drop the text in as a quote chip.
+     * Degrades to plain text and finally to the clipboard so the selection is
+     * never lost.
      * @returns `{ outcome, reason }` where outcome is chip / text / clipboard / failed.
      */
     async function carryToSidechat(ctx, service, sessionId, text) {
@@ -641,6 +716,13 @@ window.__ModuleLoader__.load({
         return { outcome: 'failed', reason }
       }
       if (service === null) return giveUp('')
+      try {
+        if (typeof service.isTabEnabled === 'function' && service.isTabEnabled('sidechat') === false) {
+          return giveUp('tab-disabled')
+        }
+      } catch (_noSettings) {
+        // openTab reports the same refusal by doing nothing.
+      }
       const tabId = 'selection-explainer:' + Math.random().toString(36).slice(2, 10)
       try {
         const layout = ctx.layout
@@ -650,36 +732,32 @@ window.__ModuleLoader__.load({
       } catch (_noLayout) {
         // The tab still opens; the bar just may stay collapsed.
       }
+      let threadId = await startSidechatThread(service, sessionId)
+      const seeded = threadId !== ''
       try {
-        service.openTab({ id: tabId, type: 'sidechat' }, { sessionId })
+        service.openTab(seeded
+          ? { id: tabId, type: 'sidechat', meta: { threadId } }
+          : { id: tabId, type: 'sidechat' }, { sessionId })
         if (typeof service.activateTab === 'function') service.activateTab(tabId, { sessionId })
       } catch (error) {
         return giveUp(messageOf(error))
       }
-      const threadId = await waitForThread(service, tabId)
-      if (threadId === '') return giveUp('timeout')
-      let actx
-      let input
-      let snapshot
-      try {
-        actx = ctx.sessions === undefined ? undefined : ctx.sessions.scope(threadId)
-        const conversation = ctx.get('conversation')
-        input = actx === undefined || conversation === undefined || conversation === null
-          ? undefined : conversation.input.for(actx)
-        snapshot = input === undefined || input === null ? undefined : input.state.getSnapshot()
-      } catch (_noComposer) {
-        input = undefined
-        snapshot = undefined
+      if (!seeded) {
+        threadId = await waitForThread(service, tabId)
+        if (threadId === '') return giveUp('timeout')
       }
-      if (input === undefined || input === null || snapshot === undefined || snapshot === null) {
+      const composer = await waitForComposer(ctx, threadId)
+      if (composer === null) {
         if (await writeClipboard(text)) return { outcome: 'clipboard' }
         return { outcome: 'failed', reason: '' }
       }
+      const { actx, input } = composer
+      const snapshot = composer.snapshot
       const at = typeof snapshot.draft === 'string' ? snapshot.draft.length : 0
       const span = { draftRev: snapshot.draftRev, start: at, end: at }
       try {
         const busy = snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting'
-        if (!busy && snapshot.draftRev !== undefined && typeof input.insertReference === 'function') {
+        if (!busy && typeof input.insertReference === 'function') {
           const applied = input.insertReference(
             { ref: text, label: truncate(text, 40), clipboardText: text },
             span,
@@ -693,7 +771,7 @@ window.__ModuleLoader__.load({
         if (typeof actx.emit === 'function') {
           actx.emit('slash/input-insert-text', { text, span })
           const after = input.state.getSnapshot()
-          if (after !== undefined && after !== null && after.draftRev !== snapshot.draftRev) {
+          if (after !== undefined && after !== null && after.draftRev !== span.draftRev) {
             return { outcome: 'text' }
           }
         }
@@ -723,7 +801,7 @@ window.__ModuleLoader__.load({
       const [presetDraft, setPresetDraft] = React.useState('')
       const [picker, setPicker] = React.useState(false)
       const [copied, setCopied] = React.useState(false)
-      const [toast, setToast] = React.useState('')
+      const [toast, setToast] = React.useState(null)
       const nodeRef = React.useRef(null)
       const askRef = React.useRef(null)
       const cardRef = React.useRef(null)
@@ -790,8 +868,8 @@ window.__ModuleLoader__.load({
 
       // Retire a status toast on its own schedule.
       React.useEffect(() => {
-        if (toast === '') return undefined
-        const timer = window.setTimeout(() => { setToast('') }, TOAST_DURATION)
+        if (toast === null) return undefined
+        const timer = window.setTimeout(() => { setToast(null) }, TOAST_DURATION)
         return () => {
           if (typeof window.clearTimeout === 'function') window.clearTimeout(timer)
         }
@@ -934,10 +1012,16 @@ window.__ModuleLoader__.load({
 
       /** Carry the live selection into a side chat and report how it went. */
       async function askInSidechat() {
-        if (typeof carrySelection !== 'function') return
+        if (typeof carrySelection !== 'function') {
+          setToast({ text: t('ask.unavailable.error'), severity: 'error' })
+          return
+        }
         const live = readSelection()
         const entry = live.text === '' ? selection : live
-        if (entry.text === '') return
+        if (entry.text === '') {
+          setToast({ text: t('ask.noSelection'), severity: 'warning' })
+          return
+        }
         const choice = document.getSelection()
         if (choice !== null && choice !== undefined) choice.removeAllRanges()
         let result
@@ -946,20 +1030,30 @@ window.__ModuleLoader__.load({
         } catch (error) {
           result = { outcome: 'failed', reason: messageOf(error) }
         }
-        if (result === null || result === undefined) return
-        if (result.outcome === 'chip') return
+        if (result === null || result === undefined) {
+          setToast({ text: t('ask.reason.unknown'), severity: 'error' })
+          return
+        }
+        // Every ending reports itself: a carry that says nothing is a carry the
+        // user cannot tell apart from a dead button.
+        if (result.outcome === 'chip') {
+          setToast({ text: t('ask.done'), severity: 'info' })
+          return
+        }
         if (result.outcome === 'text') {
-          setToast(t('ask.copied'))
+          setToast({ text: t('ask.copied'), severity: 'warning' })
           return
         }
         if (result.outcome === 'clipboard') {
-          setToast(t('ask.clipboard'))
+          setToast({ text: t('ask.clipboard'), severity: 'warning' })
           return
         }
         const reason = typeof result.reason === 'string' && result.reason !== ''
-          ? result.reason === 'timeout' ? t('ask.reason.timeout') : result.reason
+          ? result.reason === 'timeout'
+            ? t('ask.reason.timeout')
+            : result.reason === 'tab-disabled' ? t('ask.reason.tabDisabled') : result.reason
           : t('ask.reason.unknown')
-        setToast(fill(t('ask.notReady'), { reason }))
+        setToast({ text: fill(t('ask.notReady'), { reason }), severity: 'error' })
       }
 
       /** Copy the answer and flash the label. */
@@ -1240,7 +1334,13 @@ window.__ModuleLoader__.load({
         }, header, body, pickerNode, panelNode, footer)
       }
 
-      const toastNode = toast === '' ? null : h('div', { className: 'dsh-se-toast', role: 'status' }, toast)
+      const toastNode = toast === null || toast === undefined
+        ? null
+        : h('div', {
+          className: 'dsh-se-toast',
+          role: 'status',
+          'data-severity': toast.severity ?? 'info',
+        }, toast.text)
       if (explainButton === null && cardNode === null && toastNode === null) return null
       const surface = explainButton === null || selection.source === null ? null : surfaceOf()
       let explainPortal = null
