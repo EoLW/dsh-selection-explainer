@@ -95,7 +95,7 @@ function loadModule() {
 
 /** Boot the plugin with one fake context and return the slot face. */
 function boot(options) {
-  const calls = { openTab: [], activateTab: [], openRightbar: 0, fetched: [] }
+  const calls = { openTab: [], activateTab: [], openRightbar: 0, fetched: [], archived: [] }
   const service = options.service === null ? undefined : {
     version: options.version,
     hostRouteUrl: route => 'http://dsh.local/' + route,
@@ -104,12 +104,15 @@ function boot(options) {
     activateTab(id) { calls.activateTab.push(id) },
   }
 
-  const childId = options.childId ?? ''
+  const childIds = options.childIds ?? []
+  let childSeq = 0
   global.fetch = async (url, init) => {
     calls.fetched.push({ url: String(url), body: init === undefined ? '' : String(init.body) })
-    const payload = childId === ''
+    const next = childIds.length > 0 ? childIds[Math.min(childSeq, childIds.length - 1)] : (options.childId ?? '')
+    childSeq += 1
+    const payload = next === ''
       ? { ok: false, error: { code: 'unavailable', message: 'no side chat' } }
-      : { ok: true, value: { childId } }
+      : { ok: true, value: { childId: next } }
     return { ok: true, json: async () => payload }
   }
 
@@ -124,6 +127,12 @@ function boot(options) {
       return undefined
     },
     layout: { openRightbar: () => { calls.openRightbar += 1 } },
+    workspaces: {
+      archiveSession: (id, archiveOptions) => {
+        calls.archived.push({ id: String(id), stop: archiveOptions !== undefined && archiveOptions.stopActivity === true })
+        return Promise.resolve()
+      },
+    },
     sessions: { scope: () => undefined, binding: () => undefined },
     slots: {
       inject: (owner, register) => register(),
@@ -225,7 +234,19 @@ const preset = '你是术语讲解助手，用简体中文回答。'
     check('multi-line: every line quoted', body.question === '> first\n> second', body.question)
   }
 
-  // 6. the host route refuses -> failed with a timeout, text kept on the clipboard
+  // 6. a second carry retires the thread the first one left behind
+  {
+    const { face, calls } = boot({ version: '0.32.1', childIds: ['c1', 'c2'] })
+    await face.carrySelection('one', title, preset)
+    check('retire: first carry archives nothing', calls.archived.length === 0, JSON.stringify(calls.archived))
+    await face.carrySelection('two', title, preset)
+    check('retire: previous thread archived', calls.archived.length === 1 && calls.archived[0].id === 'c1', JSON.stringify(calls.archived))
+    check('retire: asks to stop its activity', calls.archived[0].stop === true)
+    check('retire: current thread kept', calls.archived.every(entry => entry.id !== 'c2'))
+    check('retire: second tab bound to the new child', calls.openTab[1].seed.meta.threadId === 'c2', JSON.stringify(calls.openTab[1].seed.meta))
+  }
+
+  // 7. the host route refuses -> failed with a timeout, text kept on the clipboard
   {
     const writes = []
     const { face, calls } = boot({ version: '0.32.1', childId: '' })

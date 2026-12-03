@@ -636,6 +636,24 @@ window.__ModuleLoader__.load({
      * only fallback — a carry either lands in the conversation or it does not.
      * @returns `{ outcome, reason }` where outcome is seeded / failed.
      */
+    // The side-chat thread this page last seeded. The host keeps one side-chat tab,
+    // so a second carry replaces the tab's thread — and the previous thread would
+    // otherwise linger as an invisible session. Retiring it keeps at most one.
+    let lastSidechatThread = ''
+
+    /** Archive the thread a previous carry left behind, so it stops accumulating. */
+    async function retireThread(ctx, threadId) {
+      if (threadId === '') return
+      try {
+        const workspaces = ctx.workspaces
+        if (workspaces !== undefined && workspaces !== null && typeof workspaces.archiveSession === 'function') {
+          await workspaces.archiveSession(threadId, { stopActivity: true })
+        }
+      } catch (_noArchive) {
+        // Archiving is best effort; the thread is only referenced by its tab.
+      }
+    }
+
     async function carryToSidechat(ctx, service, sessionId, text, title, preset) {
       // A carry that never lands must still leave the selection recoverable.
       const giveUp = async reason => {
@@ -660,6 +678,8 @@ window.__ModuleLoader__.load({
       }
       const threadId = await startSidechatThread(service, sessionId, quoteSeed(text, title, preset))
       if (threadId === '') return giveUp('timeout')
+      await retireThread(ctx, lastSidechatThread)
+      lastSidechatThread = threadId
       // Same id shape the upstream descriptor mints, so its tab bookkeeping
       // (dedupe, reattach, close) sees an ordinary side chat rather than a stranger.
       const tabId = 'sidechat:' + threadId

@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.8.7 - 2026-12-03
+
+- A second ask now **archives the thread the first one left behind**
+  (`workspaces.archiveSession` with `stopActivity`). Because the host keeps a
+  single side-chat tab, that previous thread was neither shown nor closed — it
+  just accumulated invisibly. At most one ask thread is live now.
+- Physically deleting it is still impossible: DSH exposes no session-delete API
+  (`sessionPersistence` is create/open/stat/list). Archiving removes it from every
+  list and from every context; the log file stays on disk.
+
 ## 0.8.6 - 2026-12-03
 
 - The seeded message now carries a dedicated **side-chat preset**
