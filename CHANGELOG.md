@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.8.17 - 2026-12-03
+
+- Call `betterSidebar.forgetSidechatThread(sessionId)` when retiring a thread if
+  the installed upstream build has it (proposed upstream in
+  omdsh-dev/DSH-better-sidebar#1320). Older builds keep the localStorage
+  fallback; nothing changes until the API exists.
+
 ## 0.8.16 - 2026-12-03
 
 - Add `scripts/purge-sidechats.mjs` (`npm run purge:sidechats`): lists and, with

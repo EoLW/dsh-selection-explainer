@@ -694,6 +694,17 @@ window.__ModuleLoader__.load({
         const workspaces = typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined
         if (workspaces !== undefined && workspaces !== null && typeof workspaces.archiveSession === 'function') {
           await workspaces.archiveSession(threadId, { stopActivity: true })
+          // Upstream 0.34+ can drop its own "last side chat" hint (PR #1320); on
+          // older builds the hint only lives in localStorage, which the sweep
+          // clears directly.
+          try {
+            const service = retentionService
+            if (service !== null && typeof service.forgetSidechatThread === 'function') {
+              service.forgetSidechatThread(retentionSession)
+            }
+          } catch (_noForget) {
+            // Older plugin build: nothing to call.
+          }
           lastArchiveError = ''
           publishDebug(ctx, threadId)
           return

@@ -99,7 +99,7 @@ function loadModule(intervals = []) {
 
 /** Boot the plugin with one fake context and return the slot face. */
 function boot(options) {
-  const calls = { openTab: [], activateTab: [], openRightbar: 0, fetched: [], archived: [], renamed: [] }
+  const calls = { openTab: [], activateTab: [], openRightbar: 0, fetched: [], archived: [], renamed: [], forgot: [] }
   const intervals = []
   const service = options.service === null ? undefined : {
     version: options.version,
@@ -107,6 +107,7 @@ function boot(options) {
     isTabEnabled: () => options.tabEnabled !== false,
     openTab(seed, scope) { calls.openTab.push({ seed, scope }) },
     activateTab(id) { calls.activateTab.push(id) },
+    forgetSidechatThread(sessionId) { calls.forgot.push(String(sessionId)) },
   }
 
   const childIds = options.childIds ?? []
@@ -302,6 +303,8 @@ const retired = '已结束的追问'
     check('retire: previous thread retitled first', retiredRename !== undefined && retiredRename.id === 'c1',
       JSON.stringify(calls.renamed))
     check('retire: asks to stop its activity', calls.archived[0].stop === true)
+    check('retire: forgets the hint through the service when it can', calls.forgot.length === 1 && calls.forgot[0] === 'session-1',
+      JSON.stringify(calls.forgot))
     check('retire: current thread kept', calls.archived.every(entry => entry.id !== 'c2'))
     check('retire: second tab bound to the new child', calls.openTab[1].seed.meta.threadId === 'c2', JSON.stringify(calls.openTab[1].seed.meta))
   }
