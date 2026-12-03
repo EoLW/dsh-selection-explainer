@@ -114,3 +114,7 @@ if (remembered !== undefined && threads.some(row => row.id === remembered)) retu
 - fork 后 **不能与原包并存**：同 plugin id、同 `betterSidebar` service key，用户必须卸载原版。
 - 38k 行 bundle + tsc/tsdown/rolldown 构建链，rebase 成本持续存在。
 - 想真删侧边对话仍需 DSH 内核私有 `_deleteSession`，fork 并不能消除风险，只是把风险搬了个地方。
+
+---
+
+**已提交**：https://github.com/omdsh-dev/DSH-better-sidebar/issues/1319（2026-12-03）。PR 计划见 `upstream-pr-plan.md`，等你确认后再动。
