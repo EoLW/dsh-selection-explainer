@@ -33,3 +33,9 @@
 - 子会话得先被页签渲染出来，composer 才存在。0.8.0 里一取不到就直接写剪贴板，于是"引用没进去 + 提示也没出现"。
 
 改成：先用 `service.hostRouteUrl('sidebar/api/sidechat.start')` 自己建线程拿 id（`{ok, value:{childId}}`），再 `openTab({ id, type:'sidechat', meta:{ threadId } })`，然后轮询子会话 composer 就绪（最多 2 s）才写引用。旧路径保留为路由不可用时的退路。
+
+## Answer（0.8.4 最终形态）
+
+上面那条 composer 路线也失败了：`insertReference` 返回 `true`，但侧边对话视图渲染的草稿并不是我们能拿到的那一份——屏幕上什么都不出现。`scope()` 只借用已 retain 的会话、`draftRev` 不保证发布、页签 id 也不一定写回 store，这条链每一步都踩过。
+
+最终改为**以首问建线程**：`sidechat.start { sessionId, question }`，`question` = 选中文本的 `> ` 引用块 + 一句「请先确认收到，等我的提问」。宿主先受理首问再渲染页签，内容一定在会话里。composer 相关代码（retain / chip / span / setDraft）全部删除，剪贴板是唯一兜底。ticket 里"输入框里有一个引用片、未自动发送"的验收因此作废，见 spec R3/R4 与 D-S4。

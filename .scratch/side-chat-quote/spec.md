@@ -24,7 +24,7 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 | 客户端 service `betterSidebar` 已 `ctx.provide`，含 `openTab/getTab/getTabs/activateTab/updateTab/version/features` | `lib/client.js:2045-2081`、`:37946` |
 | `openTab(seed, scope)` 的 `meta` 直接取 `seed.meta ?? minted.tab.meta` | `lib/client.js:1843` |
 | sidechat tab 无 seed 时生成 `meta:{autoCreate:true}`，由 tab 自建线程并回写 `meta.threadId` | `lib/client.js:31472-31485` |
-| 引用片可插入**任意会话**输入框：`ctx.sessions.scope(id)` → `conversation.input.for(actx).insertReference(chip, span)` | `src/client/conversation-draft.ts:176-226` |
+| 引用片可插入会话输入框：`conversation.input.for(actx).insertReference(chip, span)` | `src/client/conversation-draft.ts:176-226`（**未采用**：见 0.8.4 修正，写入会假成功） |
 | 纯文本兜底通道：`actx.emit('slash/input-insert-text', {text, span})` | `src/client/conversation-draft.ts:204-208` |
 | 关闭 tab = `archiveSession` + `dispose`，全插件无 deleteSession | `lib/client.js:31488-31498`；`lib/index.js:7992-8005`；上游 `client.js:3124` 自述归档后不可找回 |
 
@@ -91,10 +91,10 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 ## Success Criteria（新增，编号接 V1 的 12 条）
 
 13. **双按钮**：宿主浮层路径与独立胶囊路径都同时出现「解释」「追问」，且永远排在「引用文本」之后。
-14. **可用**：装好 `dsh-better-sidebar ≥ 0.32.1` 时点「追问」→ 右栏出现一个「侧边对话」tab，输入框里有一个引用片，内容 = 选中全文，未自动发送。
+14. **可用**：装好 `dsh-better-sidebar ≥ 0.32.1` 时点「追问」→ 右栏出现一个「侧边对话」页签，其第一条用户消息是选中文本的 `> ` 引用块 + `ask.seedNote`，线程标题为该首问派生。
 15. **上下文**：在侧边对话里提问，回答能引用父对话里未在选中文本中出现的细节（证明继承生效）。
 16. **禁用**：卸载或降级 better-sidebar 后，按钮为禁用态，`title` 说明原因与所需版本；「解释」仍可正常使用。
-17. **降级**：人为让 chip 插入失败 → 输入框里出现纯文本 + toast「已复制」；两路都失败 → toast「已保留到剪贴板」且剪贴板内容正确。
+17. **失败**：`sidechat.start` 失败或页签被禁用 → 红条「侧边对话未就绪：<原因>」，且选中文本已在剪贴板。
 18. **零写入**：追问前后主会话的事件条数、文件大小、SHA-256 不变（子会话由上游创建，不计入本插件承诺）。
 19. **只读会话**：`removed` 会话不出现「追问」。
 
@@ -108,7 +108,7 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 **Ask first**
 
 - 调整最低版本门槛 `0.32.1`。
-- 改引用片形状（`ref/label/clipboardText`）。
+- 改首问模板（`quoteSeed` 的引用块与 `ask.seedNote`）。
 - 新增 toast 文案之外的用户可见提示。
 
 **Never**
@@ -145,7 +145,7 @@ tests/ask-host.js?            → 不新增：本次不动 Host
 | D-S1 | 不重写子对话面板，改为薄集成上游侧边对话 | 上下文继承/多轮/渲染/恢复全是现成的，且上下文质量更高 | 自建面板相关设计全部作废 |
 | D-S2 | 入口放选区胶囊（解释 / 追问），解释卡片保持单一用途 | 秒答与进对话是两种意图 | 卡片不加二次入口 |
 | D-S3 | 接受"关闭 = 归档 + 不可见"，不做真删除 | 上游无删除 API；真删要碰内核私有 `_deleteSession`，风险更高 | 需求里的"关闭即删除"降级为"不可见" |
-| D-S4 | 首问由用户自己写；只放引用片，不自动发送 | 已有「解释」负责秒答 | 引用片以"待发"状态落输入框 |
+| D-S4 | ~~首问由用户自己写；只放引用片，不自动发送~~ → **被 0.8.4 覆盖**：选中内容作为首问直接发出 | 输入框对第三方插件不可观测，写入会假成功；首问建线程是唯一可靠落地方式 | 会多一次模型回复，README 已写明 |
 | D-S5 | 失败三级降级，toast 只给两句 | 剪贴板兜底解决"文本在哪" | 新增 2 条文案 |
 | D-S6 | 不可用时按钮禁用并写明原因与版本，不隐藏、不降级成解释 | 隐藏会被当成坏了；降级成解释是错误的成功反馈 | 需要版本探针 |
 | D-S7 | 只依赖公开 service；不请求 `/sidebar/api/*` | 认证与路由属上游内部 | 少一层脆性 |

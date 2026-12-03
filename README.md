@@ -93,7 +93,7 @@
 - `verify-spec.js` — 24 条设计规格断言
 - `audit-cascade.js` — CSS 级联审计（重复声明、意外覆盖；白名单里 4 处为有意覆盖）
 - `explain-host.js` — Host 侧 29 项（五种错误码、四项上限、提示词装配）
-- `sidechat-transport.js` — 追问搬运：能力探针四条分支、引用片形状、三级降级、超时、无网络副作用
+- `sidechat-transport.js` — 追问搬运：能力探针四条分支、首问内容与多行引用、页签绑定、失败兜底、无网络副作用
 - `zero-write-check.js` — 零写入实测：记录**主会话**日志的大小与 SHA-256，点一次解释后比对（期望 `unchanged`）
 - `audit-tokens.js` / `verify-themes.js` / `audit-contrast.js` — 主题令牌、明暗配对、对比度（需读 `app.asar`，用 Harness 可执行文件 + `ELECTRON_RUN_AS_NODE=1`）
 
@@ -107,8 +107,7 @@
 - 选中超过 1200 字符只带前 1200 字符；所在消息超过 4000 字符只带前 4000 字符。
 - 卡片是纯文本展示（提示词要求模型不用 Markdown），长答案在卡片内滚动。
 - 会话模型目录由 `ui-model-selection` 提供；该插件被禁用时，卡片退化为「选择模型」不可用、需要先在输入框选好模型。
-- 「追问」依赖 `dsh-better-sidebar` 的公开 service（`openTab` / `getSnapshot` / `activateTab`）与引用片通道；子会话 id 只能从它 store 快照里的页签状态（`meta.threadId`）读到，这是当前唯一的可观测信号。上游改动可能让它失效，也不要指望它能"删除"侧边对话。
-- 追问先等子会话的输入框就绪（最多 2 秒）再写引用；若上游 host 路由不可用，退回到"让页签自建、轮询 5 秒"的旧路径。
+- 「追问」依赖 `dsh-better-sidebar` 的公开 service（`openTab` / `activateTab` / `isTabEnabled` / `hostRouteUrl`）与它的 `sidechat.start` 路由；子会话 id 由该路由直接返回，不再从页签状态反推。上游改动可能让它失效，也不要指望它能"删除"侧边对话。
 
 ## 文件
 
@@ -126,7 +125,7 @@
 
 ## 致谢
 
-- [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar)（MIT）提供侧边对话与引用片通道。它不是本插件的组成部分，本插件只调用其对外 service；未复制其任何源码。
+- [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar)（MIT）提供侧边对话与创建线程的 host 路由。它不是本插件的组成部分，本插件只调用其对外 service 与该路由；未复制其任何源码。
 
 ## 许可证
 
