@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-03
+
+- Add an "Ask in side chat" action next to "Explain" for selections: it opens a
+  side chat (from `dsh-better-sidebar`) and drops the selection into its composer
+  as a quote chip, unsent. The child conversation inherits the parent transcript,
+  so follow-up questions keep the parent context. No message is sent here.
+- The action is **optional**: with `dsh-better-sidebar` missing or older than
+  0.32.1 it renders disabled and names the reason and the version it needs.
+- Carrying the quote degrades in three steps — quote chip, then plain text in the
+  same composer, then the clipboard — so a selection is never lost.
+- Clarify the zero-write promise: explaining writes nothing anywhere; asking
+  never writes to the parent Session, and the child side-chat conversation is
+  created and persisted by `dsh-better-sidebar`, not by this plugin.
+
 ## 0.7.1 - 2026-11-17
 
 - Fix: the pinned pin stayed grey instead of turning blue. The accent rule lost

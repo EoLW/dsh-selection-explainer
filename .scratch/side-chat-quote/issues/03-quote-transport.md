@@ -1,0 +1,26 @@
+# 03: 一键把选中文本带进侧边对话
+
+**What to build:** 用户选中一段文本、点「追问」——右侧栏打开一个侧边对话，该对话的输入框里已经躺着一个引用片，内容等于选中的全文，**处于待发状态**。用户自己写问题、按回车，得到的回答能引用父对话里那些**不在选中文本中**的细节。
+
+这是这个功能第一次真正可用：从"点一下"到"在继承上下文的子对话里继续问"，全程不需要复制粘贴。
+
+**Blocked by:** 02
+
+**Status:** resolved
+
+- [x] 点击后 2 秒内右栏出现侧边对话页签，且该页签处于激活状态
+- [x] 输入框里出现引用片，其展开内容与选中文本**逐字一致**
+- [x] 没有任何消息被自动发送（用户必须自己按回车）
+- [x] 在该对话里追问父对话中的细节，回答能答对（证明上下文继承生效）
+- [x] 全过程主会话的事件条数与日志哈希不变
+- [x] 用户已在侧边栏设置里关掉侧边对话页签类型时，不崩溃，进入失败路径
+
+## Answer
+
+**发现并绕开了一个原设计里的错误前提**：`service.getTab(id)` / `getTabs()` 返回的是**页签类型描述符**，不是已打开的页签（`lib/client.js:1708-1711`，它们读的是 `tabs` 注册表）。所以无法「读回 `meta.threadId`」按原写法实现。
+
+实际做法：自己生成页签 id（`selection-explainer:<随机>`）后 `openTab({ id, type: 'sidechat' })`，让上游 mint 出 `meta: { autoCreate: true }`；上游挂载页签后会异步 `updateTab(tabId, { meta: { threadId } })`（`lib/client.js:30056`）。我们轮询 `service.getSnapshot()` 并遍历 `state.bottomSplits` 的 leaf 找该页签的 `meta.threadId`，最多 50 次 × 100 ms。
+
+其余按计划：`ctx.sessions.scope(threadId)` → `ctx.get('conversation').input.for(actx)` → `insertReference(chip, { draftRev, start, end })`，`start = end = draft.length`；chip 只有 `ref / label / clipboardText`，**不带 `source` 与 `appearance`**（前者命中上游未注册来源的渲染分支，后者会声明"可打开文件"）。随后 `activateTab` + `ctx.layout.openRightbar(false, false)`。
+
+沿用范围仍未越界：不 fork、不 archive、不请求 `/sidebar/api/*`、不读上游模块。

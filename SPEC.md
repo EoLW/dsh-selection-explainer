@@ -128,6 +128,7 @@ function reply(status, value) {
 ## Testing Strategy
 
 - **无测试框架**。`tests/smoke-render.js` 是确定性脚本：自建最小 hooks 运行时 + 假 DOM + 假 fetch，用 `assert(condition, message)` 断言，失败退出码 1。
+- `tests/sidechat-transport.js` 用 `vm.runInThisContext` 逐用例重载 `client.js`，只驱动 slot `inject` 暴露的 `sidebar()` / `carrySelection()` 两个面（不渲染 React），覆盖能力探针四条分支、引用片形状、三级降级、超时与"不触网"。
 - `tests/explain-host.js` 用 `await import()` 载入 `index.js`，以假 `ctx.connection.fetch` 捕获路由、假 `ctx.llm.stream` 注入流，测试错误码、上限与提示词装配，不改生产代码。
 - 每个可观察行为一个阶段；新增行为必须新增阶段，不允许改旧断言来迁就实现。
 - 静态审计（`verify-spec` / `audit-cascade` / `audit-tokens` / `verify-themes` / `audit-contrast`）覆盖"看代码看不出来"的约束：令牌缺失、字面色值、明暗配对、规格数值、CSS 级联顺序。
@@ -184,6 +185,7 @@ function reply(status, value) {
 | D1 | 本规格只作 **V1 基线**（0.7.0），后续任何行为变更走 **delta spec** | 新想法一律进 Deferred，不开新章节 |
 | D2 | `/api/selection-explainer/explain` 的字段与错误码**不算对外契约** | 可随实现调整；但客户端与 Host 必须同一次改动里同步 |
 | D3 | 验证脚本**收进插件包** `tests/`，随包分发 | 包结构、Commands 路径、`files` 字段同步更新 |
+| D4 | 「追问」是 **delta spec**（0.8.0），不在本 V1 基线内 | 见 `.scratch/side-chat-quote/spec.md`；本文件的 Success Criteria 1–12 不变，新增行为以 delta 的第 13–19 条为准 |
 
 ## Out of Scope (Deferred)
 

@@ -5,6 +5,11 @@
 //   (click "解释" in the page, wait for the card)
 //   node tests/zero-write-check.js --workspace <workspace> --compare <file>
 //
+// Scope is the PARENT Session: click "解释" only. Clicking "追问" opens a side
+// chat, and the plugin that owns that feature (dsh-better-sidebar) creates and
+// persists a child Session on purpose — that legitimately changes the hashes
+// and is not what this script measures.
+//
 // The plugin may live outside the workspace (e.g. ...\plugins\<name>), so pass
 // --workspace explicitly; without it the script infers "two levels up", which
 // only works when the plugin sits inside the workspace.

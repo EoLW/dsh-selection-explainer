@@ -24,6 +24,16 @@ window.__ModuleLoader__.load({
     const zh = {
       'action.explain': '解释',
       'action.explainTitle': '结合当前对话解释选中的内容（不会发消息）',
+      'action.ask': '追问',
+      'action.askTitle': '把选中的内容带进侧边对话继续追问（不会发到当前会话）',
+      'ask.unavailable.missing': '需要 dsh-better-sidebar ≥ 0.32.1（当前：未安装）',
+      'ask.unavailable.outdated': '需要 dsh-better-sidebar ≥ 0.32.1（当前：{version}）',
+      'ask.unavailable.error': '无法读取侧边对话能力，请重启应用后重试',
+      'ask.copied': '未能自动带入选中文本，已复制',
+      'ask.clipboard': '未能自动带入选中文本，已保留到剪贴板',
+      'ask.notReady': '侧边对话未就绪：{reason}',
+      'ask.reason.timeout': '未能在 5 秒内创建子会话',
+      'ask.reason.unknown': '未知原因',
       'panel.loading': '正在结合上下文解释…',
       'panel.error': '解释失败',
       'panel.copy': '复制',
@@ -50,6 +60,16 @@ window.__ModuleLoader__.load({
     const en = {
       'action.explain': 'Explain',
       'action.explainTitle': 'Explain the selected text in this conversation (sends no message)',
+      'action.ask': 'Ask in side chat',
+      'action.askTitle': 'Carry the selection into a side chat and keep asking there (never posts here)',
+      'ask.unavailable.missing': 'Requires dsh-better-sidebar ≥ 0.32.1 (currently: not installed)',
+      'ask.unavailable.outdated': 'Requires dsh-better-sidebar ≥ 0.32.1 (currently: {version})',
+      'ask.unavailable.error': 'Could not read the side-chat capability; restart the app and retry',
+      'ask.copied': 'Could not attach the quote automatically; copied it instead',
+      'ask.clipboard': 'Could not attach the quote automatically; it is on the clipboard',
+      'ask.notReady': 'The side chat is not ready: {reason}',
+      'ask.reason.timeout': 'the child session did not start within 5s',
+      'ask.reason.unknown': 'unknown reason',
       'panel.loading': 'Explaining with the conversation context…',
       'panel.error': 'Explanation failed',
       'panel.copy': 'Copy',
@@ -76,6 +96,16 @@ window.__ModuleLoader__.load({
     const ja = {
       'action.explain': '解説',
       'action.explainTitle': 'この会話の文脈で選択した内容を解説する（メッセージは送信しません）',
+      'action.ask': 'サイドチャットで質問',
+      'action.askTitle': '選択した内容をサイドチャットへ持ち込み、そこで質問を続ける（この会話には送信しません）',
+      'ask.unavailable.missing': 'dsh-better-sidebar ≥ 0.32.1 が必要です（現在：未インストール）',
+      'ask.unavailable.outdated': 'dsh-better-sidebar ≥ 0.32.1 が必要です（現在：{version}）',
+      'ask.unavailable.error': 'サイドチャットの機能を取得できませんでした。アプリを再起動して再試行してください',
+      'ask.copied': '選択したテキストを自動で入れられませんでした。コピーしました',
+      'ask.clipboard': '選択したテキストを自動で入れられませんでした。クリップボードに保持しました',
+      'ask.notReady': 'サイドチャットの準備ができていません：{reason}',
+      'ask.reason.timeout': '5 秒以内に子セッションを作成できませんでした',
+      'ask.reason.unknown': '不明な理由',
       'panel.loading': '文脈を踏まえて解説しています…',
       'panel.error': '解説に失敗しました',
       'panel.copy': 'コピー',
@@ -111,6 +141,23 @@ window.__ModuleLoader__.load({
       '.dsh-se-action:focus-visible{background:var(--dsw-alias-button-floating-hover);outline:none}',
       '@media (hover:hover){.dsh-se-action:hover:not(:disabled){background:var(--dsw-alias-button-floating-hover)}}',
       '.dsh-se-fallback{position:fixed;z-index:30}',
+      /* Second selection action: the same floating pill material, declared in its
+         own rule so the first action's rule body stays byte-identical. */
+      '.dsh-se-ask{margin-left:4px;padding:5px 10px;border:none;border-radius:999px;corner-shape:round;',
+      'background:var(--dsw-alias-button-floating-fill);',
+      '--dsw-elevation-stroke-color:var(--dsw-alias-border-l3);',
+      'box-shadow:var(--dsw-elevation-panel);color:var(--dsw-alias-label-primary);',
+      'font:var(--dsw-font-xs-13);cursor:pointer;white-space:nowrap}',
+      '.dsh-se-ask:disabled{cursor:not-allowed;opacity:.5}',
+      '.dsh-se-ask:focus-visible{background:var(--dsw-alias-button-floating-hover);outline:none}',
+      '@media (hover:hover){.dsh-se-ask:hover:not(:disabled){background:var(--dsw-alias-button-floating-hover)}}',
+      /* Transient status line for a carry that could not use the quote chip. */
+      '.dsh-se-toast{position:fixed;z-index:1210;left:50%;bottom:24px;transform:translateX(-50%);',
+      'box-sizing:border-box;max-width:min(420px,calc(100vw - 32px));padding:8px 12px;',
+      'border-radius:var(--dsw-radius-lg);background:var(--dsw-alias-bg-layer-2);',
+      '--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);',
+      'box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);',
+      'font:var(--dsw-font-xs-13);white-space:pre-wrap;word-break:break-word}',
       /* Card: the host's floating-surface material (opaque layer, lg radius,
          prominent elevation) plus the themed scrollbar contract. */
       '.dsh-se-card{position:fixed;z-index:1200;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;',
@@ -198,6 +245,18 @@ window.__ModuleLoader__.load({
     const CARD_MARGIN = 12
     const CARD_GAP = 10
     const CARD_ESTIMATED_HEIGHT = 240
+    /** Oldest `dsh-better-sidebar` whose side-chat service this build can drive. */
+    const SIDECHAT_MIN_VERSION = '0.32.1'
+    /** Polling interval while the side-chat tab mints its child Session. */
+    const SIDECHAT_POLL = 100
+    /** How many polls before the carry gives up and reports a timeout. */
+    const SIDECHAT_POLLS = 50
+    /** How long an unavailable side-chat probe stays cached before re-reading. */
+    const SIDECHAT_PROBE_TTL = 2000
+    /** How long one status toast stays on screen. */
+    const TOAST_DURATION = 2600
+    const EMPTY_SIDECHAT = { service: null, available: false, reason: 'missing', version: '' }
+    const MIN_SIDECHAT = [0, 32, 1]
 
     /** Clamp one number into a closed range. */
     function clamp(value, min, max) {
@@ -432,11 +491,223 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /** Fill `{name}` placeholders in one dictionary string. */
+    function fill(template, values) {
+      return String(template).replace(/\{(\w+)\}/gu, (whole, key) => (
+        Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : whole
+      ))
+    }
+
+    /** Parse `x.y.z` into three numbers, or null when this is not a version. */
+    function parseVersion(value) {
+      const match = /^(\d+)\.(\d+)\.(\d+)/u.exec(String(value === undefined ? '' : value))
+      return match === null ? null : [Number(match[1]), Number(match[2]), Number(match[3])]
+    }
+
+    /** Negative when the first version predates the second. */
+    function compareVersions(a, b) {
+      for (let index = 0; index < 3; index += 1) {
+        if (a[index] !== b[index]) return a[index] - b[index]
+      }
+      return 0
+    }
+
+    /** One readable line for a thrown value. */
+    function messageOf(error) {
+      if (error === null || error === undefined) return ''
+      return error instanceof Error ? error.message : String(error)
+    }
+
+    /**
+     * Read the optional side-chat service this plugin drives.
+     * @returns the service, or null when the plugin is absent.
+     */
+    function readSidebar(ctx) {
+      try {
+        const service = ctx.get('betterSidebar')
+        return service === undefined || service === null ? null : service
+      } catch (_noService) {
+        return null
+      }
+    }
+
+    /** Decide whether the side-chat carry can run at all. */
+    function probeSidebar(ctx) {
+      const service = readSidebar(ctx)
+      if (service === null) return EMPTY_SIDECHAT
+      let version = ''
+      try {
+        version = typeof service.version === 'string' ? service.version : ''
+      } catch (_noVersion) {
+        return { service, available: false, reason: 'error', version: '' }
+      }
+      const parsed = parseVersion(version)
+      if (parsed === null || compareVersions(parsed, MIN_SIDECHAT) < 0) {
+        return { service, available: false, reason: 'outdated', version }
+      }
+      return { service, available: true, reason: '', version }
+    }
+
+    // Probed lazily and cached: a missing service is re-read after a short TTL so
+    // a plugin that finishes loading after us still lights the action up.
+    let sidecarProbe = { at: 0, value: null }
+
+    /** Cached probe result for one render pass. */
+    function sidebarState(ctx) {
+      const now = Date.now()
+      if (sidecarProbe.value !== null
+        && (sidecarProbe.value.available || now - sidecarProbe.at < SIDECHAT_PROBE_TTL)) {
+        return sidecarProbe.value
+      }
+      sidecarProbe.value = probeSidebar(ctx)
+      sidecarProbe.at = now
+      return sidecarProbe.value
+    }
+
+    /** The thread id an open side-chat tab carries, or '' before it is bound. */
+    function threadIdOfTab(state, tabId) {
+      const stack = [state === null || state === undefined ? null : state.bottomSplits]
+      while (stack.length > 0) {
+        const node = stack.pop()
+        if (node === null || typeof node !== 'object') continue
+        if (Array.isArray(node)) {
+          for (const item of node) stack.push(item)
+          continue
+        }
+        if (node.kind === 'leaf' && Array.isArray(node.tabs)) {
+          for (const tab of node.tabs) {
+            if (tab !== null && tab !== undefined && tab.id === tabId) {
+              const threadId = tab.meta === undefined || tab.meta === null ? '' : tab.meta.threadId
+              return typeof threadId === 'string' ? threadId : ''
+            }
+          }
+        }
+        if (Array.isArray(node.children)) {
+          for (const child of node.children) stack.push(child)
+        }
+      }
+      return ''
+    }
+
+    /** Wait one polling interval. */
+    function sleep(ms) {
+      return new Promise(resolve => { window.setTimeout(resolve, ms) })
+    }
+
+    /**
+     * The child Session the tab is about to mint. The tab binds it asynchronously
+     * through `updateTab({ meta: { threadId } })`, so the only observable signal
+     * is the store snapshot the service already publishes.
+     * @returns the child Session id, or '' when it never appeared.
+     */
+    async function waitForThread(service, tabId) {
+      if (typeof service.getSnapshot !== 'function') return ''
+      for (let attempt = 0; attempt <= SIDECHAT_POLLS; attempt += 1) {
+        let snapshot
+        try {
+          snapshot = service.getSnapshot()
+        } catch (_noSnapshot) {
+          return ''
+        }
+        const threadId = threadIdOfTab(snapshot === null || snapshot === undefined ? null : snapshot.state, tabId)
+        if (threadId !== '') return threadId
+        if (attempt === SIDECHAT_POLLS) break
+        await sleep(SIDECHAT_POLL)
+      }
+      return ''
+    }
+
+    /** Put the selection on the clipboard as the last resort. */
+    async function writeClipboard(text) {
+      try {
+        await navigator.clipboard.writeText(text)
+        return true
+      } catch (_noClipboard) {
+        return false
+      }
+    }
+
+    /**
+     * Carry one selection into a fresh side chat: open the tab, wait for its
+     * child Session, then drop the text in as a quote chip. Degrades to plain
+     * text and finally to the clipboard so the selection is never lost.
+     * @returns `{ outcome, reason }` where outcome is chip / text / clipboard / failed.
+     */
+    async function carryToSidechat(ctx, service, sessionId, text) {
+      if (service === null) return { outcome: 'failed', reason: '' }
+      // A carry that never lands must still leave the selection recoverable.
+      const giveUp = async reason => {
+        await writeClipboard(text)
+        return { outcome: 'failed', reason }
+      }
+      const tabId = 'selection-explainer:' + Math.random().toString(36).slice(2, 10)
+      try {
+        const layout = ctx.layout
+        if (layout !== undefined && layout !== null && typeof layout.openRightbar === 'function') {
+          layout.openRightbar(false, false)
+        }
+      } catch (_noLayout) {
+        // The tab still opens; the bar just may stay collapsed.
+      }
+      try {
+        service.openTab({ id: tabId, type: 'sidechat' }, { sessionId })
+        if (typeof service.activateTab === 'function') service.activateTab(tabId, { sessionId })
+      } catch (error) {
+        return giveUp(messageOf(error))
+      }
+      const threadId = await waitForThread(service, tabId)
+      if (threadId === '') return giveUp('timeout')
+      let actx
+      let input
+      let snapshot
+      try {
+        actx = ctx.sessions === undefined ? undefined : ctx.sessions.scope(threadId)
+        const conversation = ctx.get('conversation')
+        input = actx === undefined || conversation === undefined || conversation === null
+          ? undefined : conversation.input.for(actx)
+        snapshot = input === undefined || input === null ? undefined : input.state.getSnapshot()
+      } catch (_noComposer) {
+        input = undefined
+        snapshot = undefined
+      }
+      if (input === undefined || input === null || snapshot === undefined || snapshot === null) {
+        if (await writeClipboard(text)) return { outcome: 'clipboard' }
+        return { outcome: 'failed', reason: '' }
+      }
+      const at = typeof snapshot.draft === 'string' ? snapshot.draft.length : 0
+      const span = { draftRev: snapshot.draftRev, start: at, end: at }
+      try {
+        const busy = snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting'
+        if (!busy && snapshot.draftRev !== undefined && typeof input.insertReference === 'function') {
+          const applied = input.insertReference(
+            { ref: text, label: truncate(text, 40), clipboardText: text },
+            span,
+          )
+          if (applied === true) return { outcome: 'chip' }
+        }
+      } catch (_chipRefused) {
+        // Fall through to the plain-text channel.
+      }
+      try {
+        if (typeof actx.emit === 'function') {
+          actx.emit('slash/input-insert-text', { text, span })
+          const after = input.state.getSnapshot()
+          if (after !== undefined && after !== null && after.draftRev !== snapshot.draftRev) {
+            return { outcome: 'text' }
+          }
+        }
+      } catch (_textRefused) {
+        // Fall through to the clipboard.
+      }
+      if (await writeClipboard(text)) return { outcome: 'clipboard' }
+      return { outcome: 'failed', reason: '' }
+    }
+
     /**
      * Render the action for the live selection and its explanation card.
      * @param props - Session selector, translator, model source, and locale reader.
      */
-    function SelectionExplainer({ useSession, t, getModels, subscribeModels, currentLang }) {
+    function SelectionExplainer({ useSession, t, getModels, subscribeModels, currentLang, sidebar, carrySelection }) {
       const writable = useSession(snapshot => !snapshot.removed
         && (snapshot.subagent === null || snapshot.subagent.address.mode === 'continuable'))
       const models = React.useSyncExternalStore(subscribeModels, getModels)
@@ -451,7 +722,9 @@ window.__ModuleLoader__.load({
       const [presetDraft, setPresetDraft] = React.useState('')
       const [picker, setPicker] = React.useState(false)
       const [copied, setCopied] = React.useState(false)
+      const [toast, setToast] = React.useState('')
       const nodeRef = React.useRef(null)
+      const askRef = React.useRef(null)
       const cardRef = React.useRef(null)
       const requestRef = React.useRef(null)
       const rangeRef = React.useRef(null)
@@ -489,21 +762,39 @@ window.__ModuleLoader__.load({
         }
       }, [writable])
 
-      // The host appends its own action after ours; keep this one last so the
-      // Quote action stays first in the surface.
+      // The host appends its own action after ours; keep our actions last and in
+      // order so the Quote action stays first in the surface.
       React.useEffect(() => {
-        const node = nodeRef.current
-        if (node === null) return
-        const parent = node.parentElement
-        if (parent === null || !parent.hasAttribute('data-text-interaction-surface')) return
-        const ensureLast = () => {
-          if (node.parentElement === parent && parent.lastElementChild !== node) parent.appendChild(node)
+        const explain = nodeRef.current
+        if (explain === null) return undefined
+        const parent = explain.parentElement
+        if (parent === null || !parent.hasAttribute('data-text-interaction-surface')) return undefined
+        const ensureTail = () => {
+          const ask = askRef.current
+          if (ask !== null && ask.parentElement === parent) {
+            if (parent.lastElementChild === ask) return
+            parent.appendChild(explain)
+            parent.appendChild(ask)
+            return
+          }
+          if (explain.parentElement === parent && parent.lastElementChild !== explain) {
+            parent.appendChild(explain)
+          }
         }
-        ensureLast()
-        const observer = new MutationObserver(ensureLast)
+        ensureTail()
+        const observer = new MutationObserver(ensureTail)
         observer.observe(parent, { childList: true })
         return () => { observer.disconnect() }
       }, [selection.text])
+
+      // Retire a status toast on its own schedule.
+      React.useEffect(() => {
+        if (toast === '') return undefined
+        const timer = window.setTimeout(() => { setToast('') }, TOAST_DURATION)
+        return () => {
+          if (typeof window.clearTimeout === 'function') window.clearTimeout(timer)
+        }
+      }, [toast])
 
       // Follow the selected text while the card is open and the card is not pinned.
       React.useEffect(() => {
@@ -640,6 +931,36 @@ window.__ModuleLoader__.load({
         void ask(entry, override ?? models.current)
       }
 
+      /** Carry the live selection into a side chat and report how it went. */
+      async function askInSidechat() {
+        if (typeof carrySelection !== 'function') return
+        const live = readSelection()
+        const entry = live.text === '' ? selection : live
+        if (entry.text === '') return
+        const choice = document.getSelection()
+        if (choice !== null && choice !== undefined) choice.removeAllRanges()
+        let result
+        try {
+          result = await carrySelection(entry.text)
+        } catch (error) {
+          result = { outcome: 'failed', reason: messageOf(error) }
+        }
+        if (result === null || result === undefined) return
+        if (result.outcome === 'chip') return
+        if (result.outcome === 'text') {
+          setToast(t('ask.copied'))
+          return
+        }
+        if (result.outcome === 'clipboard') {
+          setToast(t('ask.clipboard'))
+          return
+        }
+        const reason = typeof result.reason === 'string' && result.reason !== ''
+          ? result.reason === 'timeout' ? t('ask.reason.timeout') : result.reason
+          : t('ask.reason.unknown')
+        setToast(fill(t('ask.notReady'), { reason }))
+      }
+
       /** Copy the answer and flash the label. */
       function copyAnswer() {
         if (card === null || card.status !== 'ready') return
@@ -771,7 +1092,15 @@ window.__ModuleLoader__.load({
         applyWindow({ pinned: true, left: drag.current.left, top: drag.current.top })
       }
 
-      const button = writable && selection.text !== '' ? h('button', {
+      const sidecar = typeof sidebar === 'function' ? sidebar() : EMPTY_SIDECHAT
+      const usable = sidecar !== null && sidecar.available === true
+      const askTitle = usable
+        ? t('action.askTitle')
+        : sidecar === null || sidecar.reason === 'outdated'
+          ? fill(t('ask.unavailable.outdated'), { version: sidecar === null || sidecar.version === '' ? '?' : sidecar.version })
+          : sidecar.reason === 'error' ? t('ask.unavailable.error') : t('ask.unavailable.missing')
+      const active = writable && selection.text !== ''
+      const explainButton = active ? h('button', {
         ref: nodeRef,
         type: 'button',
         className: 'dsh-se-action',
@@ -780,6 +1109,17 @@ window.__ModuleLoader__.load({
         onPointerDown: event => { event.preventDefault() },
         onClick: openCard,
       }, t('action.explain')) : null
+      const askButton = active ? h('button', {
+        ref: askRef,
+        type: 'button',
+        className: 'dsh-se-ask',
+        disabled: !usable,
+        'aria-disabled': usable ? undefined : 'true',
+        title: askTitle,
+        'aria-label': askTitle,
+        onPointerDown: event => { event.preventDefault() },
+        onClick: () => { void askInSidechat() },
+      }, t('action.ask')) : null
 
       let cardNode = null
       if (card !== null) {
@@ -899,18 +1239,30 @@ window.__ModuleLoader__.load({
         }, header, body, pickerNode, panelNode, footer)
       }
 
-      if (button === null && cardNode === null) return null
-      const surface = button === null || selection.source === null ? null : surfaceOf()
-      const actionNode = button === null ? null : surface !== null
-        ? createPortal(button, surface)
-        : createPortal(h('div', {
-          className: 'dsh-se-fallback',
-          style: {
-            left: clamp(selection.rect === null ? 8 : selection.rect.left, 8, Math.max(8, window.innerWidth - 110)) + 'px',
-            top: (selection.rect === null ? 8 : selection.rect.bottom + 6) + 'px',
-          },
-        }, button), document.body)
-      return h(React.Fragment, null, actionNode, cardNode === null ? null : createPortal(cardNode, document.body))
+      const toastNode = toast === '' ? null : h('div', { className: 'dsh-se-toast', role: 'status' }, toast)
+      if (explainButton === null && cardNode === null && toastNode === null) return null
+      const surface = explainButton === null || selection.source === null ? null : surfaceOf()
+      let explainPortal = null
+      let askPortal = null
+      if (explainButton !== null) {
+        if (surface !== null) {
+          explainPortal = createPortal(explainButton, surface)
+          askPortal = askButton === null ? null : createPortal(askButton, surface)
+        } else {
+          explainPortal = createPortal(h('div', {
+            className: 'dsh-se-fallback',
+            style: {
+              left: clamp(selection.rect === null ? 8 : selection.rect.left, 8, Math.max(8, window.innerWidth - 110)) + 'px',
+              top: (selection.rect === null ? 8 : selection.rect.bottom + 6) + 'px',
+            },
+          }, explainButton, askButton), document.body)
+        }
+      }
+      return h(React.Fragment, null,
+        explainPortal,
+        askPortal,
+        toastNode === null ? null : createPortal(toastNode, document.body),
+        cardNode === null ? null : createPortal(cardNode, document.body))
     }
 
     const name = 'selection-explainer'
@@ -940,6 +1292,8 @@ window.__ModuleLoader__.load({
           return {
             getModels: store === null ? () => EMPTY_MODELS : () => store.getSnapshot(),
             subscribeModels: store === null ? () => () => {} : listener => store.subscribe(listener),
+            sidebar: () => sidebarState(ctx),
+            carrySelection: text => carryToSidechat(ctx, sidebarState(ctx).service, sessionId, text),
             currentLang: () => {
               try {
                 const snapshot = ctx.locale.getSnapshot()

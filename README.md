@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/EoLW/dsh-selection-explainer/actions/workflows/ci.yml/badge.svg)](https://github.com/EoLW/dsh-selection-explainer/actions/workflows/ci.yml)
 
-在选中对话文本后出现的浮层中，为「引用文本」旁增加一个「解释」动作：点击后在选区旁弹出小卡片，直接给出结合当前上下文的解释——**不向会话发送任何消息**。
+在选中对话文本后出现的浮层中，「引用文本」右侧增加两个动作：**「解释」**在选区旁弹出小卡片，直接给出结合当前上下文的解释；**「追问」**把选中的文本搬进侧边对话，在那里继续多轮提问。两者都**不向当前会话发送任何消息**。
 
 ![卡片预览](docs/preview.png)
 
@@ -26,6 +26,15 @@
 6. 固定状态下选中新内容再点「解释」，只替换卡片内容，窗口不动。
 7. 「复制」复制答案；「关闭」或 Esc 收起；固定态下点卡片外部**不会**关闭。
 8. 标题栏的「预设」可以查看并修改发给模型的**系统提示**（怎么解释、篇幅、输出格式等），改完点「保存并重试」立即用新预设重跑当前内容；「恢复默认」回到内置提示。预设保存在本机，只影响解释。
+
+## 追问（可选，依赖 dsh-better-sidebar）
+
+选中文本后点「追问」：插件在右侧栏打开一个**侧边对话**，并把选中的文本作为**引用片**放进它的输入框（处于待发状态，不会自动发送）。你自己写问题、按回车即可；该对话继承了当前会话的上下文，所以能接着问"刚才那个方案呢"。
+
+- **可选依赖**：需要 [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar) ≥ **0.32.1**（MIT）。
+- **没装或版本过低时**：「追问」按钮灰显，悬停提示所需版本与当前状态；「解释」完全不受影响。
+- **带入失败时**按三级降级，并把结果告诉你：能塞进输入框就塞（提示「未能自动带入选中文本，已复制」），塞不进就写剪贴板（提示「…已保留到剪贴板」）。侧边对话没建起来时提示「侧边对话未就绪：<原因>」，同时把文本留在剪贴板。
+- **关闭侧边对话 = 归档**：它会从所有列表里消失、不再可见，但子会话日志**仍留在本机磁盘**上。本插件不删除、不归档、不 fork 任何会话——这些都由 `dsh-better-sidebar` 负责。
 
 ## 预设的边界
 
@@ -83,7 +92,8 @@
 - `verify-spec.js` — 24 条设计规格断言
 - `audit-cascade.js` — CSS 级联审计（重复声明、意外覆盖；白名单里 4 处为有意覆盖）
 - `explain-host.js` — Host 侧 29 项（五种错误码、四项上限、提示词装配）
-- `zero-write-check.js` — 零写入实测：记录会话日志的大小与 SHA-256，点一次解释后比对（期望 `unchanged`）
+- `sidechat-transport.js` — 追问搬运：能力探针四条分支、引用片形状、三级降级、超时、无网络副作用
+- `zero-write-check.js` — 零写入实测：记录**主会话**日志的大小与 SHA-256，点一次解释后比对（期望 `unchanged`）
 - `audit-tokens.js` / `verify-themes.js` / `audit-contrast.js` — 主题令牌、明暗配对、对比度（需读 `app.asar`，用 Harness 可执行文件 + `ELECTRON_RUN_AS_NODE=1`）
 
 前三个只读工作区文件，任意 Node ≥ 20 即可。沙箱下禁止用管道捕获子进程输出，请用 `Start-Process -RedirectStandardOutput` 重定向到 `tests/results/`。完整命令见 [SPEC.md](SPEC.md)。
@@ -96,6 +106,8 @@
 - 选中超过 1200 字符只带前 1200 字符；所在消息超过 4000 字符只带前 4000 字符。
 - 卡片是纯文本展示（提示词要求模型不用 Markdown），长答案在卡片内滚动。
 - 会话模型目录由 `ui-model-selection` 提供；该插件被禁用时，卡片退化为「选择模型」不可用、需要先在输入框选好模型。
+- 「追问」依赖 `dsh-better-sidebar` 的公开 service（`openTab` / `getSnapshot` / `activateTab`）与引用片通道。上游改动可能让它失效；本插件不做任何私有模块调用，也不要指望它能"删除"侧边对话。
+- 追问带入的引用片与纯文本降级都依赖上游输入框就绪；刚创建的侧边对话若在 5 秒内没拿到子会话 id，按超时处理并写剪贴板。
 
 ## 文件
 
@@ -109,7 +121,11 @@
 - `tasks/` — 计划、任务、状态存档（`STATUS.md`）与符合性报告
 - `tests/` — 验证脚本（`tests/results/` 是本地输出，已被 `.gitignore` 忽略）
 - `LICENSE` / `CHANGELOG.md` — MIT 许可与版本记录
-- `.github/workflows/ci.yml` — CI（Node 20/22 跑 4 个纯 Node 测试）
+- `.github/workflows/ci.yml` — CI（Node 20/22 跑 5 个纯 Node 测试）
+
+## 致谢
+
+- [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar)（MIT）提供侧边对话与引用片通道。它不是本插件的组成部分，本插件只调用其对外 service；未复制其任何源码。
 
 ## 许可证
 

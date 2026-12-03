@@ -26,3 +26,5 @@ jobs:
         run: node tests/explain-host.js
       - name: CSS cascade audit
         run: node tests/audit-cascade.js
+      - name: Side-chat carry
+        run: node tests/sidechat-transport.js client.js
