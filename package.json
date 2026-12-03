@@ -1,6 +1,6 @@
 {
   "name": "dsh-selection-explainer",
-  "version": "0.8.15",
+  "version": "0.8.16",
   "description": "Explain a selected term in a small card, without sending a message to the conversation",
   "license": "MIT",
   "author": "chenyuanxin",
@@ -32,6 +32,9 @@
     }
   },
   "type": "module",
+  "scripts": {
+    "purge:sidechats": "node scripts/purge-sidechats.mjs"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",

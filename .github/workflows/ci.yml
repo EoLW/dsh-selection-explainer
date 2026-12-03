@@ -28,3 +28,5 @@ jobs:
         run: node tests/audit-cascade.js
       - name: Side-chat carry
         run: node tests/sidechat-transport.js client.js
+      - name: Purge tool
+        run: node tests/purge-sidechats.js

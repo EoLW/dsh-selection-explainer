@@ -131,6 +131,27 @@
 
 - [`dsh-better-sidebar`](https://github.com/omdsh-dev/DSH-better-sidebar)（MIT）提供侧边对话与创建线程的 host 路由。它不是本插件的组成部分，本插件只调用其对外 service 与该路由；未复制其任何源码。
 
+## 维护：清理追问留下的会话
+
+每次追问都会在 `~/.dsh/sessions/` 下留一条子会话（大小 ≈ 父会话）。DSH 没有删除会话的 API，所以这是一个**手动工具**，默认只预演、不动手：
+
+```powershell
+# 先看会删哪些（只读）
+node scripts/purge-sidechats.mjs --workspace selection-explainer
+
+# 确认后删除（会先把 workspace.json 备份成 .bak）
+node scripts/purge-sidechats.mjs --workspace selection-explainer --yes
+
+# 连未归档的侧边对话一起删
+node scripts/purge-sidechats.mjs --all --yes
+```
+
+要点：
+
+- **先关掉 DSH**：workspace 存储是运行时从内存回写的，开着应用删会被覆盖回来。
+- 只删"子代理 + `isSeeded`"的会话（即侧边对话），普通会话、真实子代理不受影响。
+- 删除前会重写 `~/.dsh/storages/workspace.json`，把 id 从 `archivedSessionIds` 和各 workspace 的 `sessionIds` 里摘掉，避免注册表指向不存在的日志；原文件保留为 `.bak`。
+
 ## 许可证
 
 MIT，见 [LICENSE](LICENSE)。

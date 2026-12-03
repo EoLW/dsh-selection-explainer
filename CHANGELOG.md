@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 0.8.16 - 2026-12-03
+
+- Add `scripts/purge-sidechats.mjs` (`npm run purge:sidechats`): lists and, with
+  `--yes`, deletes the side-chat sessions an "ask in side chat" leaves on disk —
+  archived ones by default, `--all` to include live ones. It also prunes the ids
+  out of `~/.dsh/storages/workspace.json` (with a `.bak`) so the workspace
+  registry does not outlive the logs. Dry run by default; close DSH first.
+- `tests/purge-sidechats.js` covers the pure parts: header parsing, side-chat
+  classification, target selection and the store rewrite.
+
+## 0.8.15 - 2026-12-03
+
+- Documentation only: record why a closed side chat comes back (upstream reattach
+  returns the remembered id even when it is archived; subagent-owned sessions
+  refuse `rename`). README lists it as a known limitation and
+  `.scratch/side-chat-quote/upstream-issue.md` is the ready-to-file report.
+
 ## 0.8.14 - 2026-12-03
 
 - Add `window.__selectionExplainerDump()`, a live snapshot of what the plugin
