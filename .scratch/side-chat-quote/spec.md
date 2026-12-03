@@ -85,8 +85,11 @@ Decided by: grilling 2026-12-03（设计树已收口，见 `## Decisions`）
 |---|---|---|---|
 | 1 | `insertReference` 返回 `true` | — | 「已把选中文本放进侧边对话」（info） |
 | 2 | 返回 false / 抛错（版本陈旧、提交中、无 chip 通道） | `actx.emit('slash/input-insert-text', { text, span })`，并以 `draftRev` 变化确认生效 | 「未能自动带入选中文本，已复制」（warning，黄） |
-| 3 | 2 也失败 / composer 超时 | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」（warning，黄） |
-| 4 | 建页签失败 / 子会话超时 / 页签被禁用 / 取不到选中文本 | 写剪贴板（可选） | 「侧边对话未就绪：<原因>」等（error，红） |
+| 3 | 2 也失败，或宿主不发布 `draftRev` | `input.setDraft(原草稿 + 文本)` | 同上（warning，黄） |
+| 4 | 3 也失败 / composer 超时 | `navigator.clipboard.writeText(text)` | 「未能自动带入选中文本，已保留到剪贴板」（warning，黄） |
+| 5 | 建页签失败 / 子会话超时 / 页签被禁用 / composer 始终没出现 / 取不到选中文本 | 写剪贴板（可选） | 「侧边对话未就绪：<原因>」等（error，红） |
+
+**0.8.2 修正**：就绪判据原本要求 `state.getSnapshot().draftRev` 存在，但这版宿主的输入框**不保证**发布 revision——于是"输入框存在"被误判成"输入框从未出现"，每次追问都退到剪贴板。现在就绪只看 composer 是否可取，并新增第 3 级 `setDraft` 纯文本通道覆盖无 revision 的情况。
 
 - **每次追问都必须有提示**：成功也给一条短提示。0.8.0 里 chip 成功是静默的，于是"引用没进去"和"按钮坏了"在用户看来完全一样——这条规则就是为了消灭这种歧义。
 - 颜色只用主题令牌：warning → `--dsw-alias-state-warn-primary`，error → `--dsw-alias-state-error-primary`，info 用默认前景色。

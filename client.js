@@ -35,6 +35,7 @@ window.__ModuleLoader__.load({
       'ask.reason.timeout': '子会话没有在预期时间内创建',
       'ask.reason.unknown': '未知原因',
       'ask.reason.tabDisabled': '侧边对话页签已在侧边栏设置里关闭',
+      'ask.reason.noComposer': '侧边对话的输入框没有出现',
       'ask.done': '已把选中文本放进侧边对话',
       'ask.noSelection': '没有读到选中的文本，请重新选择',
       'panel.loading': '正在结合上下文解释…',
@@ -74,6 +75,7 @@ window.__ModuleLoader__.load({
       'ask.reason.timeout': 'the child session did not start in time',
       'ask.reason.unknown': 'unknown reason',
       'ask.reason.tabDisabled': 'the side-chat tab is disabled in the sidebar settings',
+      'ask.reason.noComposer': 'the side-chat composer never appeared',
       'ask.done': 'Selection placed in the side chat',
       'ask.noSelection': 'No selected text was readable; select again',
       'panel.loading': 'Explaining with the conversation context…',
@@ -113,6 +115,7 @@ window.__ModuleLoader__.load({
       'ask.reason.timeout': '子セッションが時間内に作成されませんでした',
       'ask.reason.unknown': '不明な理由',
       'ask.reason.tabDisabled': 'サイドバー設定でサイドチャットのタブが無効です',
+      'ask.reason.noComposer': 'サイドチャットの入力欄が表示されませんでした',
       'ask.done': '選択したテキストをサイドチャットに入れました',
       'ask.noSelection': '選択したテキストを読み取れませんでした。選び直してください',
       'panel.loading': '文脈を踏まえて解説しています…',
@@ -659,7 +662,11 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /** The composer of one Session, or null while that view is not mounted yet. */
+    /**
+     * The composer of one Session, or null while that view is not mounted yet.
+     * `draftRev` is deliberately NOT required: this host does not always publish
+     * it, and requiring it turned "composer exists" into "composer never exists".
+     */
     function composerFor(ctx, sessionId) {
       try {
         const actx = ctx.sessions === undefined ? undefined : ctx.sessions.scope(sessionId)
@@ -669,7 +676,7 @@ window.__ModuleLoader__.load({
         const input = conversation.input.for(actx)
         if (input === undefined || input === null) return null
         const snapshot = input.state.getSnapshot()
-        if (snapshot === undefined || snapshot === null || snapshot.draftRev === undefined) return null
+        if (snapshot === undefined || snapshot === null) return null
         return { actx, input, snapshot }
       } catch (_noComposer) {
         return null
@@ -690,6 +697,17 @@ window.__ModuleLoader__.load({
         await sleep(SIDECHAT_POLL)
       }
       return null
+    }
+
+    /** Whitespace the draft needs before appended text. */
+    function leadFor(draft) {
+      if (draft === '') return ''
+      return /[\s\n]$/u.test(draft) ? '' : ' '
+    }
+
+    /** Append one block of text to a plain draft string. */
+    function appendDraft(draft, text) {
+      return draft + leadFor(draft) + text
     }
 
     /** Put the selection on the clipboard as the last resort. */
@@ -747,17 +765,16 @@ window.__ModuleLoader__.load({
         if (threadId === '') return giveUp('timeout')
       }
       const composer = await waitForComposer(ctx, threadId)
-      if (composer === null) {
-        if (await writeClipboard(text)) return { outcome: 'clipboard' }
-        return { outcome: 'failed', reason: '' }
-      }
+      if (composer === null) return giveUp('composer')
       const { actx, input } = composer
       const snapshot = composer.snapshot
-      const at = typeof snapshot.draft === 'string' ? snapshot.draft.length : 0
+      const draft = typeof snapshot.draft === 'string' ? snapshot.draft : ''
+      const at = draft.length
       const span = { draftRev: snapshot.draftRev, start: at, end: at }
+      const busy = snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting'
+      // 1. Quote chip — the only form the composer renders as a chip.
       try {
-        const busy = snapshot.phase === 'adjudicating' || snapshot.phase === 'submitting'
-        if (!busy && typeof input.insertReference === 'function') {
+        if (!busy && snapshot.draftRev !== undefined && typeof input.insertReference === 'function') {
           const applied = input.insertReference(
             { ref: text, label: truncate(text, 40), clipboardText: text },
             span,
@@ -765,21 +782,34 @@ window.__ModuleLoader__.load({
           if (applied === true) return { outcome: 'chip' }
         }
       } catch (_chipRefused) {
-        // Fall through to the plain-text channel.
+        // Fall through to the plain-text channels.
       }
+      // 2. Span event — preserves any chips already sitting in the draft.
       try {
-        if (typeof actx.emit === 'function') {
-          actx.emit('slash/input-insert-text', { text, span })
+        if (typeof actx.emit === 'function' && snapshot.draftRev !== undefined) {
+          actx.emit('slash/input-insert-text', { text: leadFor(draft) + text, span })
           const after = input.state.getSnapshot()
           if (after !== undefined && after !== null && after.draftRev !== span.draftRev) {
             return { outcome: 'text' }
           }
         }
-      } catch (_textRefused) {
+      } catch (_spanRefused) {
+        // Fall through to the plain draft write.
+      }
+      // 3. Plain draft write — the only channel this host always publishes.
+      try {
+        if (!busy && typeof input.setDraft === 'function') {
+          input.setDraft(appendDraft(draft, text))
+          const after = input.state.getSnapshot()
+          const next = after === undefined || after === null || typeof after.draft !== 'string'
+            ? draft : after.draft
+          if (next !== draft) return { outcome: 'text' }
+        }
+      } catch (_draftRefused) {
         // Fall through to the clipboard.
       }
       if (await writeClipboard(text)) return { outcome: 'clipboard' }
-      return { outcome: 'failed', reason: '' }
+      return { outcome: 'failed', reason: 'composer' }
     }
 
     /**
@@ -1051,7 +1081,9 @@ window.__ModuleLoader__.load({
         const reason = typeof result.reason === 'string' && result.reason !== ''
           ? result.reason === 'timeout'
             ? t('ask.reason.timeout')
-            : result.reason === 'tab-disabled' ? t('ask.reason.tabDisabled') : result.reason
+            : result.reason === 'tab-disabled'
+              ? t('ask.reason.tabDisabled')
+              : result.reason === 'composer' ? t('ask.reason.noComposer') : result.reason
           : t('ask.reason.unknown')
         setToast({ text: fill(t('ask.notReady'), { reason }), severity: 'error' })
       }

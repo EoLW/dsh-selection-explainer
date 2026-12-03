@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.8.2 - 2026-12-03
+
+- Fix: the carry fell back to the clipboard every time because it treated a
+  missing `draftRev` as "no composer". This host does not always publish a draft
+  revision, so the readiness check now accepts the composer without one, and a
+  fourth channel — a plain `setDraft` append — covers exactly that case.
+- A missing composer is now reported as its own error ("the side-chat composer
+  never appeared") instead of sharing the clipboard wording.
+
 ## 0.8.1 - 2026-12-03
 
 - Fix: "Ask in side chat" produced a side chat with no quote, silently. The child

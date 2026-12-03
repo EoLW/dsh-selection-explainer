@@ -102,7 +102,7 @@ function boot(options) {
   let polls = 0
   let draftRev = 1
   let draft = options.draft ?? ''
-  const reads = () => ({ phase: 'idle', draft, draftRev })
+  const reads = () => ({ phase: 'idle', draft, draftRev: options.noRev === true ? undefined : draftRev })
 
   const actx = {
     emit: (name, payload) => {
@@ -114,6 +114,12 @@ function boot(options) {
   }
   const input = {
     state: { getSnapshot: () => reads() },
+    setDraft: value => {
+      if (options.draftThrows === true) throw new Error('draft refused')
+      calls.draftAfter = value
+      draft = value
+      draftRev += 1
+    },
     insertReference: (chip, span) => {
       calls.inserted.push({ chip, span })
       if (options.chipThrows === true) throw new Error('chip refused')
@@ -274,10 +280,25 @@ function boot(options) {
     check('text: payload text', calls.emitted[0].payload.text === 'some text')
   }
 
+  // 6b. this host publishes no draft revision at all -> plain setDraft still lands
+  {
+    const { face, calls } = boot({
+      version: '0.32.1',
+      childId: 'child-7',
+      chipResult: true,
+      noRev: true,
+      draft: 'typed',
+    })
+    const result = await face.carrySelection('no rev')
+    check('no revision: outcome', result.outcome === 'text', JSON.stringify(result))
+    check('no revision: chip skipped', calls.inserted.length === 0)
+    check('no revision: draft written', calls.draftAfter === 'typed no rev', String(calls.draftAfter))
+  }
+
   // 7. chip and text both refused -> clipboard
   {
     const writes = []
-    const { face } = boot({ version: '0.32.1', childId: 'child-7', chipResult: false, emitThrows: true })
+    const { face } = boot({ version: '0.32.1', childId: 'child-7', chipResult: false, emitThrows: true, draftThrows: true })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
     const result = await face.carrySelection('keep me')
     check('clipboard: outcome', result.outcome === 'clipboard', JSON.stringify(result))
@@ -317,7 +338,8 @@ function boot(options) {
     const { face } = boot({ version: '0.32.1', childId: 'child-7', noComposer: true })
     global.navigator.clipboard.writeText = async text => { writes.push(text) }
     const result = await face.carrySelection('no composer')
-    check('no composer: clipboard', result.outcome === 'clipboard', JSON.stringify(result))
+    check('no composer: failed', result.outcome === 'failed', JSON.stringify(result))
+    check('no composer: names the composer', result.reason === 'composer', String(result.reason))
     check('no composer: text', writes[0] === 'no composer')
   }
 
@@ -347,7 +369,7 @@ function boot(options) {
     'action.ask', 'action.askTitle',
     'ask.unavailable.missing', 'ask.unavailable.outdated', 'ask.unavailable.error',
     'ask.copied', 'ask.clipboard', 'ask.notReady', 'ask.done', 'ask.noSelection',
-    'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled',
+    'ask.reason.timeout', 'ask.reason.unknown', 'ask.reason.tabDisabled', 'ask.reason.noComposer',
   ]) {
     const hits = source.split("'" + key + "':").length - 1
     check('dictionary x3: ' + key, hits === 3, String(hits))
