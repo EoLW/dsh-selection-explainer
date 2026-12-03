@@ -276,6 +276,10 @@ const retired = '已结束的追问'
     check('seeded: thread renamed away from the Side: prefix',
       calls.renamed.length === 1 && calls.renamed[0].id === 'child-7' && calls.renamed[0].title === title,
       JSON.stringify(calls.renamed))
+    check('dump: published', typeof window.__selectionExplainerDump === 'function')
+    const dump = window.__selectionExplainerDump()
+    check('dump: names this session', dump.sessionId === 'session-1', JSON.stringify(dump))
+    check('dump: reports the created thread', dump.lastThreadId === 'child-7', JSON.stringify(dump))
   }
 
   // 5b. a multi-line selection becomes one quoted line per source line; an empty

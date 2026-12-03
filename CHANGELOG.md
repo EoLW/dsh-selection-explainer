@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.8.14 - 2026-12-03
+
+- Add `window.__selectionExplainerDump()`, a live snapshot of what the plugin
+  knows about this session's side chats: every `origin: 'subagent'` child with its
+  title, whether it still counts as a side chat (`Side: ` prefix), whether it is
+  archived, plus the remembered thread id. It is the only way to tell "reattach
+  picked it" apart from "the host restored the tab record".
+- The rename verdict now carries the refusal reason (`rename.error`).
+
 ## 0.8.13 - 2026-12-03
 
 - The seeded thread is renamed **right after creation**, back to the plain title

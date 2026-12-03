@@ -670,6 +670,7 @@ window.__ModuleLoader__.load({
       retentionCtx = ctx
       retentionService = service
       retentionSession = sessionId
+      publishDump(ctx)
       if (retentionTimer !== null) return
       if (typeof window === 'undefined' || typeof window.setInterval !== 'function') return
       retentionTimer = window.setInterval(() => {
@@ -719,7 +720,13 @@ window.__ModuleLoader__.load({
           if (binding === undefined || binding === null || binding.session === undefined) return false
           const renamed = await binding.session.rename(title)
           const ok = renamed !== null && renamed !== undefined && renamed.ok === true
-          lastRename = { id: String(threadId), title: String(title), ok }
+          lastRename = {
+            id: String(threadId),
+            title: String(title),
+            ok,
+            error: ok ? '' : (renamed === null || renamed === undefined
+              ? 'no result' : String(renamed.error === undefined ? 'refused' : renamed.error)),
+          }
           return ok
         } finally {
           try {
@@ -730,6 +737,61 @@ window.__ModuleLoader__.load({
         }
       } catch (_noRename) {
         return false
+      }
+    }
+
+    /**
+     * Publish a live snapshot function, so a human can ask "what does the plugin
+     * think the side chats of this session are" after reproducing a bug.
+     */
+    function publishDump(ctx) {
+      try {
+        if (typeof window === 'undefined') return
+        window.__selectionExplainerDump = () => {
+          const sessionId = retentionSession
+          let rows = []
+          try {
+            const list = ctx.sessions === undefined ? undefined : ctx.sessions.list
+            const snapshot = list === undefined ? undefined : list.getSnapshot()
+            const byId = snapshot === undefined || snapshot === null ? {} : (snapshot.byId ?? {})
+            rows = Object.values(byId)
+              .filter(row => row !== null && row !== undefined && row.origin === 'subagent' && row.parentId === sessionId)
+              .map(row => {
+                const title = typeof row.displayTitle === 'string' ? row.displayTitle : ''
+                return { id: row.id, title, side: title.startsWith('Side: ') }
+              })
+          } catch (_noList) {
+            rows = []
+          }
+          let archived = []
+          try {
+            const workspaces = typeof ctx.get === 'function' ? ctx.get('workspaces') : undefined
+            const snapshot = workspaces === undefined || workspaces === null
+              ? undefined : workspaces.list?.getSnapshot?.()
+            archived = Array.from(snapshot?.archivedSessionIds ?? [])
+          } catch (_noArchiveList) {
+            archived = []
+          }
+          const archivedSet = new Set(archived)
+          let remembered = null
+          try {
+            const raw = window.localStorage.getItem(REMEMBERED_THREAD_KEY)
+            const map = raw === null ? null : JSON.parse(raw)
+            remembered = map === null || typeof map !== 'object' ? null : (map[sessionId] ?? null)
+          } catch (_noStore) {
+            remembered = null
+          }
+          return {
+            sessionId,
+            remembered,
+            rows: rows.map(row => ({ ...row, archived: archivedSet.has(row.id) })),
+            lastThreadId,
+            rename: lastRename,
+            archiveError: lastArchiveError,
+          }
+        }
+      } catch (_noWindow) {
+        // Nothing to publish to.
       }
     }
 
