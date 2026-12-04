@@ -137,11 +137,6 @@ let overrides = 0
 const INTENTIONAL = [
   { selector: '.dsh-se-pin', property: 'padding', from: '3px 8px', to: '0', why: 'icon button sizing' },
   { selector: '.dsh-se-model', property: 'flex', from: '0 0 auto', to: '0 1 auto', why: 'model label shrinks' },
-  {
-    selector: '.dsh-se-pin[data-pinned="true"]', property: 'color',
-    from: 'var(--dsw-alias-label-primary)', to: 'var(--dsw-alias-state-business-primary)',
-    why: 'pinned accent must win over the active-state rule',
-  },
   { selector: '.dsh-se-panel', property: 'gap', from: '2px', to: '6px', why: 'panel gap is wider than the picker gap' },
 ]
 let unexpected = 0

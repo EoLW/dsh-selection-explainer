@@ -26,8 +26,6 @@ window.__ModuleLoader__.load({
       'action.explainTitle': '结合当前对话解释选中的内容（不会发消息）',
       'panel.loading': '正在结合上下文解释…',
       'panel.error': '解释失败',
-      'panel.copy': '复制',
-      'panel.copied': '已复制',
       'panel.retry': '重试',
       'panel.close': '关闭',
       'panel.pin': '固定',
@@ -52,8 +50,6 @@ window.__ModuleLoader__.load({
       'action.explainTitle': 'Explain the selected text in this conversation (sends no message)',
       'panel.loading': 'Explaining with the conversation context…',
       'panel.error': 'Explanation failed',
-      'panel.copy': 'Copy',
-      'panel.copied': 'Copied',
       'panel.retry': 'Retry',
       'panel.close': 'Close',
       'panel.pin': 'Pin',
@@ -78,8 +74,6 @@ window.__ModuleLoader__.load({
       'action.explainTitle': 'この会話の文脈で選択した内容を解説する（メッセージは送信しません）',
       'panel.loading': '文脈を踏まえて解説しています…',
       'panel.error': '解説に失敗しました',
-      'panel.copy': 'コピー',
-      'panel.copied': 'コピーしました',
       'panel.retry': '再試行',
       'panel.close': '閉じる',
       'panel.pin': '固定',
@@ -120,36 +114,41 @@ window.__ModuleLoader__.load({
       '--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);',
       '--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);',
       'box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}',
-      '.dsh-se-head{display:flex;align-items:center;gap:6px;min-width:0;user-select:none}',
+      '.dsh-se-head{position:relative;display:flex;align-items:center;gap:6px;min-width:0;user-select:none}',
       '.dsh-se-head[data-pinned="true"]{cursor:grab}',
       '.dsh-se-head[data-dragging="true"]{cursor:grabbing}',
       '.dsh-se-term{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
-      'color:var(--dsw-alias-label-secondary);font-weight:600}',
+      'color:var(--dsw-alias-label-primary);font-weight:600;border-radius:var(--dsw-radius-sm)}',
+      '.dsh-se-term:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover)}',
+      /* The full quote on demand: the card's own surface, capped in height,
+         scrolling inside, flipping above the header near the viewport edge. */
+      '.dsh-se-tip{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:2;max-height:40vh;overflow:auto;',
+      'padding:8px 10px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);',
+      'border:1px solid var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);',
+      'color:var(--dsw-alias-label-primary);white-space:pre-wrap;word-break:break-word;user-select:text}',
+      '.dsh-se-tip[data-side="up"]{top:auto;bottom:calc(100% + 4px)}',
       /* Header affordances stay ghost until hover/focus/active, like the
-         composer's own model seat. */
-      '.dsh-se-pin,.dsh-se-preset,.dsh-se-model{flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;',
-      'padding:3px 8px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;',
-      'color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;white-space:nowrap}',
-      '.dsh-se-model{flex:0 1 auto;max-width:44%;overflow:hidden;text-overflow:ellipsis}',
-      '.dsh-se-pin{width:22px;height:22px;padding:0;display:inline-flex;align-items:center;justify-content:center}',
+         composer's own model seat: three equal 22px icon buttons. */
+      '.dsh-se-pin,.dsh-se-preset,.dsh-se-close{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;',
+      'width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);',
+      'background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
+      '.dsh-se-model{flex:0 1 auto;max-width:60%;padding:3px 8px;border:none;border-radius:var(--dsw-radius-sm);',
+      'background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;',
+      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.dsh-se-icon{display:block;width:14px;height:14px}',
-      '.dsh-se-pin:hover,.dsh-se-preset:hover,.dsh-se-model:hover,',
-      '.dsh-se-pin:focus-visible,.dsh-se-preset:focus-visible,.dsh-se-model:focus-visible,',
-      '.dsh-se-pin[data-pinned="true"],.dsh-se-preset[data-open="true"]{',
+      '.dsh-se-pin:hover,.dsh-se-preset:hover,.dsh-se-close:hover,.dsh-se-model:hover,',
+      '.dsh-se-pin:focus-visible,.dsh-se-preset:focus-visible,.dsh-se-close:focus-visible,.dsh-se-model:focus-visible,',
+      '.dsh-se-preset[data-open="true"]{',
       'background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);outline:none}',
-      /* Keep this last: the pinned accent must win over the active-state rule
-         above, which has the same specificity and sets color. */
-      '.dsh-se-pin[data-pinned="true"]{color:var(--dsw-alias-state-business-primary)}',
       '.dsh-se-body{max-height:260px;overflow:auto;line-height:20px;white-space:pre-wrap;word-break:break-word;user-select:text}',
       '.dsh-se-loading{color:var(--dsw-alias-label-tertiary)}',
       '.dsh-se-error{color:var(--dsw-alias-state-error-primary)}',
       '.dsh-se-detail{margin-top:4px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;white-space:pre-wrap}',
-      '.dsh-se-foot{display:flex;align-items:center;gap:6px}',
-      '.dsh-se-foot button{padding:3px 9px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;',
+      '.dsh-se-foot{display:flex;align-items:center;gap:6px;min-height:22px}',
+      '.dsh-se-retry{padding:3px 9px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;',
       'color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
-      '.dsh-se-foot button:hover,.dsh-se-foot button:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}',
-      '.dsh-se-foot button:disabled{opacity:.5;cursor:default;background:transparent}',
-      '.dsh-se-grow{margin-left:auto;color:var(--dsw-alias-label-secondary)}',
+      '.dsh-se-retry:hover,.dsh-se-retry:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}',
+      '.dsh-se-foot .dsh-se-model{margin-left:auto}',
       '.dsh-se-picker,.dsh-se-panel{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--dsw-alias-border-l1);',
       'margin-top:2px;padding-top:6px}',
       '.dsh-se-picker{max-height:220px;overflow:auto}',
@@ -416,19 +415,48 @@ window.__ModuleLoader__.load({
       return selection.model
     }
 
-    /** Conventional thumbtack glyph for the pin toggle, drawn inline. */
-    function pinIcon() {
+    /** Inline 14px glyph on a 24-unit grid. */
+    function glyph(...children) {
       return h('svg', {
         className: 'dsh-se-icon',
-        viewBox: '0 0 16 16',
+        viewBox: '0 0 24 24',
         width: 14,
         height: 14,
         'aria-hidden': 'true',
         focusable: 'false',
-      },
-      h('rect', { x: 3.6, y: 2, width: 8.8, height: 1.8, rx: 0.9, fill: 'currentColor' }),
-      h('path', { d: 'M4.4 3.8h7.2l-2.2 5.6H6.6z', fill: 'currentColor' }),
-      h('path', { d: 'M8 9.4v4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round' }),
+      }, children)
+    }
+
+    /** Pushpin: hollow while following, filled while pinned. */
+    function pinIcon(pinned) {
+      const body = 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12'
+        + 'a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v3.76'
+      return glyph(
+        h('path', { d: 'M12 17v5', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', fill: 'none' }),
+        h('path', {
+          d: body,
+          fill: pinned ? 'currentColor' : 'none',
+          stroke: 'currentColor',
+          strokeWidth: pinned ? 1 : 2,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+        }),
+      )
+    }
+
+    /** Sliders: the preset shapes how the question is asked. */
+    function presetIcon() {
+      const stroke = { stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }
+      return glyph(
+        h('path', { d: 'M3 6h4M11 6h10M3 12h7M14 12h7M3 18h9M16 18h5', ...stroke }),
+        h('path', { d: 'M9 4v4M13 10v4M15 16v4', ...stroke }),
+      )
+    }
+
+    /** X: the conventional dismiss affordance. */
+    function closeIcon() {
+      return glyph(
+        h('path', { d: 'M18 6L6 18M6 6l12 12', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', fill: 'none' }),
       )
     }
 
@@ -450,7 +478,7 @@ window.__ModuleLoader__.load({
       const [presetOpen, setPresetOpen] = React.useState(false)
       const [presetDraft, setPresetDraft] = React.useState('')
       const [picker, setPicker] = React.useState(false)
-      const [copied, setCopied] = React.useState(false)
+      const [tip, setTip] = React.useState(null)
       const nodeRef = React.useRef(null)
       const cardRef = React.useRef(null)
       const requestRef = React.useRef(null)
@@ -541,6 +569,7 @@ window.__ModuleLoader__.load({
         if (card === null) return
         const onKey = (event) => {
           if (event.key !== 'Escape') return
+          if (tip !== null) { setTip(null); return }
           if (picker) { setPicker(false); return }
           if (presetOpen) { setPresetOpen(false); return }
           closeCard()
@@ -560,7 +589,7 @@ window.__ModuleLoader__.load({
           document.removeEventListener('keydown', onKey)
           document.removeEventListener('pointerdown', onDown, true)
         }
-      }, [card === null, picker, presetOpen])
+      }, [card === null, picker, presetOpen, tip !== null])
 
       /** Drop the card and abandon any in-flight request. */
       function closeCard() {
@@ -571,6 +600,7 @@ window.__ModuleLoader__.load({
         rangeRef.current = null
         dragRef.current = null
         setDragging(false)
+        setTip(null)
         setCard(null)
         setPicker(false)
         setPresetOpen(false)
@@ -634,25 +664,16 @@ window.__ModuleLoader__.load({
         rangeRef.current = entry.range === null || entry.range === undefined
           ? null : { range: entry.range, source: entry.source }
         setAnchor(entry.rect)
-        setCopied(false)
+        setTip(null)
         setPicker(false)
         setCard({ text: entry.text, context: entry.context, status: 'loading', answer: '', error: '' })
         void ask(entry, override ?? models.current)
       }
 
-      /** Copy the answer and flash the label. */
-      function copyAnswer() {
-        if (card === null || card.status !== 'ready') return
-        void Promise.resolve(navigator.clipboard.writeText(card.answer)).then(() => {
-          setCopied(true)
-          window.setTimeout(() => setCopied(false), 1500)
-        }).catch(() => {})
-      }
-
       /** Re-run the last question, optionally with a newly chosen model. */
       function retry(target) {
         if (card === null) return
-        setCopied(false)
+        setTip(null)
         void ask({ text: card.text, context: card.context }, target ?? (override ?? models.current))
       }
 
@@ -722,11 +743,34 @@ window.__ModuleLoader__.load({
         })
       }
 
+      /**
+       * Show the full quote. Prefer the space under the header; flip above it
+       * when there is almost nothing below, and never grow past the viewport.
+       */
+      function openTip(event) {
+        const node = event === null || event === undefined ? null : (event.currentTarget ?? event.target)
+        const box = node !== null && typeof node.getBoundingClientRect === 'function'
+          ? node.getBoundingClientRect() : null
+        if (box === null || box.bottom === undefined) {
+          setTip({ side: 'down', max: null })
+          return
+        }
+        const below = window.innerHeight - box.bottom - 8
+        const above = box.top - 8
+        const side = below >= 160 || below >= above ? 'down' : 'up'
+        const room = Math.min(window.innerHeight * 0.4, side === 'down' ? below : above)
+        setTip({ side, max: Math.max(80, room) })
+      }
+
+      /** Hide the full quote. */
+      function closeTip() { setTip(null) }
+
       /** Start dragging the pinned card from anywhere on its header. */
       function startDrag(event) {
         if (!pinned || card === null || event.button !== 0) return
         const target = event.target
-        if (target !== null && typeof target.closest === 'function' && target.closest('button') !== null) return
+        if (target !== null && typeof target.closest === 'function' && target.closest('button, .dsh-se-tip') !== null) return
+        setTip(null)
         const node = cardRef.current
         if (node === null) return
         const rect = node.getBoundingClientRect()
@@ -790,6 +834,13 @@ window.__ModuleLoader__.load({
             top: clamp(windowState.top, 8, Math.max(8, window.innerHeight - 160 - 8)) + 'px',
           }
           : place(anchor)
+        const tipNode = tip === null ? null : h('div', {
+          id: 'dsh-se-tip',
+          className: 'dsh-se-tip',
+          role: 'tooltip',
+          'data-side': tip.side,
+          style: tip.max === null ? undefined : { maxHeight: Math.floor(tip.max) + 'px' },
+        }, card.text)
         const header = h('div', {
           className: 'dsh-se-head',
           'data-pinned': pinned ? 'true' : 'false',
@@ -799,7 +850,15 @@ window.__ModuleLoader__.load({
           onPointerUp: endDrag,
           onPointerCancel: endDrag,
         },
-        h('span', { className: 'dsh-se-term', title: card.text }, truncate(card.text, 40)),
+        h('span', {
+          className: 'dsh-se-term',
+          tabIndex: 0,
+          'aria-describedby': tip === null ? undefined : 'dsh-se-tip',
+          onMouseEnter: openTip,
+          onMouseLeave: closeTip,
+          onFocus: openTip,
+          onBlur: closeTip,
+        }, card.text),
         h('button', {
           type: 'button',
           className: 'dsh-se-pin',
@@ -808,22 +867,24 @@ window.__ModuleLoader__.load({
           title: pinned ? t('panel.unpinTitle') : t('panel.pinTitle'),
           'aria-label': pinned ? t('panel.unpin') : t('panel.pin'),
           onClick: () => { togglePin() },
-        }, pinIcon()),
+        }, pinIcon(pinned)),
         h('button', {
           type: 'button',
           className: 'dsh-se-preset',
           'data-open': presetOpen ? 'true' : 'false',
           'aria-expanded': presetOpen,
+          'aria-label': t('panel.preset'),
           title: t('preset.title'),
           onClick: () => { if (presetOpen) setPresetOpen(false); else openPreset() },
-        }, t('panel.preset')),
+        }, presetIcon()),
         h('button', {
           type: 'button',
-          className: 'dsh-se-model',
-          title: t('panel.pickerTitle'),
-          'aria-expanded': picker,
-          onClick: () => { setPicker(value => !value) },
-        }, modelName(models, active, t)),
+          className: 'dsh-se-close',
+          'aria-label': t('panel.close'),
+          title: t('panel.close'),
+          onClick: () => { closeCard() },
+        }, closeIcon()),
+        tipNode,
         )
         const body = card.status === 'loading'
           ? h('div', { className: 'dsh-se-body dsh-se-loading' }, t('panel.loading'))
@@ -833,17 +894,16 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dsh-se-detail' }, card.error))
             : h('div', { className: 'dsh-se-body' }, card.answer)
         const footer = h('div', { className: 'dsh-se-foot' },
-          card.status === 'ready'
-            ? h('button', { type: 'button', onClick: copyAnswer }, copied ? t('panel.copied') : t('panel.copy'))
-            : null,
           card.status === 'error'
-            ? h('button', { type: 'button', onClick: () => { retry() } }, t('panel.retry'))
+            ? h('button', { type: 'button', className: 'dsh-se-retry', onClick: () => { retry() } }, t('panel.retry'))
             : null,
           h('button', {
             type: 'button',
-            className: 'dsh-se-grow',
-            onClick: () => { closeCard() },
-          }, t('panel.close')),
+            className: 'dsh-se-model',
+            title: t('panel.pickerTitle'),
+            'aria-expanded': picker,
+            onClick: () => { setPicker(value => !value) },
+          }, modelName(models, active, t)),
         )
         let pickerNode = null
         if (picker) {

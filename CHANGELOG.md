@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 - 2026-12-04
+
+- Card chrome refresh: the title keeps one line and shows the full quote on
+  hover or keyboard focus; the header now carries pin, preset and close as
+  22px icon buttons (close is an X, preset is a sliders glyph).
+- The pin shows its state by glyph (outline vs filled) instead of colour, so
+  the 0.7.1 accent rule and its cascade ordering are retired.
+- The copy button is gone; select the answer text instead. The model seat
+  moved to the bottom-right of the card and its menu opens upwards.
+
 ## Unreleased
 
 ## 0.7.1 - 2026-11-17

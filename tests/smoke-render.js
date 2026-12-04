@@ -245,8 +245,6 @@ const labels = {
   'action.explainTitle': '解释选中内容',
   'panel.loading': '正在结合上下文解释…',
   'panel.error': '解释失败',
-  'panel.copy': '复制',
-  'panel.copied': '已复制',
   'panel.retry': '重试',
   'panel.close': '关闭',
   'panel.pin': '固定',
@@ -317,10 +315,12 @@ const panelOf = (card) => card.children[3]
   assert(card !== undefined, 'card did not open')
   assert(cardTop(card) === rect.bottom + 10, 'card not placed below the selection')
   const header = headerOf(card)
-  assert(header.children.length === 4, 'header must hold term, pin, preset, model')
+  assert(header.children.length === 5, 'header must hold term, pin, preset, close, tip')
   assert(header.children[1].props.className === 'dsh-se-pin', 'pin is not first action')
-  assert(header.children[2].props.className === 'dsh-se-preset', 'preset must sit between pin and model')
-  assert(header.children[3].props.className === 'dsh-se-model', 'model button missing')
+  assert(header.children[2].props.className === 'dsh-se-preset', 'preset must sit between pin and close')
+  assert(header.children[3].props.className === 'dsh-se-close', 'close must be the last header action')
+  assert(header.children[4] === null, 'tooltip must stay closed until hovered')
+  assert(footerOf(card).children[1].props.className === 'dsh-se-model', 'model seat must live in the footer')
   console.log('2 open + payload + header order: ok')
 
   // 3. follow: scrolling moves the card with the text
@@ -413,7 +413,7 @@ const panelOf = (card) => card.children[3]
   console.log('10 unpin re-anchors: ok')
 
   // 11. close
-  footerOf(findCard(render())).children.find(button => button !== null && button.props.className === 'dsh-se-grow').props.onClick()
+  headerOf(findCard(render())).children[3].props.onClick()
   assert(findCard(render()) === undefined, 'card did not close')
   console.log('11 close: ok')
 
@@ -445,7 +445,41 @@ const panelOf = (card) => card.children[3]
   assert(card !== undefined, 'card did not open for a standalone selection')
   console.log('13 standalone action outside host sources: ok')
 
-  footerOf(card).children.find(button => button !== null && button.props.className === 'dsh-se-grow').props.onClick()
+  headerOf(card).children[3].props.onClick()
+
+  // 14. title tooltip: hover/focus shows the full quote; Esc and drag hide it
   owner = hostSource
+  const quote = '长'.repeat(120)
+  selectionText = quote
+  rect = { width: 60, height: 18, top: 120, right: 300, left: 240, bottom: 138 }
+  documentEmitter.dispatch('selectionchange')
+  childrenOf(render())[0].props.onClick()
+  await waitTick()
+  card = findCard(render())
+  let term = headerOf(card).children[0]
+  assert(headerOf(card).children[4] === null, 'tooltip must start closed')
+  term.props.onMouseEnter({ currentTarget: term })
+  card = findCard(render())
+  assert(headerOf(card).children[4] !== null, 'tooltip did not open on hover')
+  assert(headerOf(card).children[4].props.role === 'tooltip', 'tooltip must expose role=tooltip')
+  assert(headerOf(card).children[4].children[0] === quote, 'tooltip must carry the full quote')
+  term.props.onMouseLeave()
+  assert(headerOf(findCard(render())).children[4] === null, 'tooltip must close on leave')
+  term.props.onFocus({ currentTarget: term })
+  assert(headerOf(findCard(render())).children[4] !== null, 'tooltip must open on focus')
+  documentEmitter.dispatch('keydown', { key: 'Escape' })
+  card = findCard(render())
+  assert(card !== undefined, 'Esc must not close the card while the tooltip is open')
+  assert(headerOf(card).children[4] === null, 'Esc must close the tooltip first')
+  headerOf(card).children[1].props.onClick()
+  card = findCard(render())
+  term = headerOf(card).children[0]
+  term.props.onMouseEnter({ currentTarget: term })
+  assert(headerOf(findCard(render())).children[4] !== null, 'tooltip must open while pinned')
+  const pinnedHeader = headerOf(findCard(render()))
+  pinnedHeader.props.onPointerDown({ button: 0, pointerId: 9, clientX: 10, clientY: 10, target: pinnedHeader.children[0], currentTarget: pinnedHeader, preventDefault: () => {} })
+  assert(headerOf(findCard(render())).children[4] === null, 'starting a drag must hide the tooltip')
+  headerOf(findCard(render())).children[3].props.onClick()
+  console.log('14 title tooltip: ok')
   console.log('RENDER OK')
 })().catch((error) => { console.error(error); process.exitCode = 1 })
