@@ -134,8 +134,8 @@
 
 脚本在 `tests/`（随包分发；`tests/package.json` 固定为 CommonJS，因为包根是 ESM）：
 
-- `smoke-render.js` — 17 项行为回归（选区、开卡、跟随、滚出关闭、固定、拖动、持久化、预设、只读、独立胶囊、标题提示、浮层）
-- `verify-spec.js` — 30 条设计规格断言
+- `smoke-render.js` — 18 项行为回归（选区、开卡、跟随、滚出关闭、固定、拖动、持久化、预设、只读、独立胶囊、标题提示、浮层、骨架屏与行内代码）
+- `verify-spec.js` — 38 条设计规格断言
 - `audit-cascade.js` — CSS 级联审计（重复声明、意外覆盖）
 - `explain-host.js` — Host 侧 29 项（五种错误码、四项上限、提示词装配）
 - `zero-write-check.js` — 零写入实测：会话日志的大小与 SHA-256 前后比对
@@ -166,7 +166,7 @@ node tests/explain-host.js
 
 ### 版本
 
-当前 **0.9.0**。行为变更走 delta spec：`.scratch/ui-refresh/spec.md`（0.8.0 卡片改版）、`.scratch/card-overlays/spec.md`（0.9.0 浮层化）。
+当前 **0.10.0**。行为变更走 delta spec：`.scratch/ui-refresh/spec.md`（0.8.0 卡片改版）、`.scratch/card-overlays/spec.md`（0.9.0 浮层化）、`.scratch/card-polish/spec.md`（0.10.0 精装改版）。
 
 ## 许可证
 

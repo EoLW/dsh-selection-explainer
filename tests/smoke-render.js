@@ -516,5 +516,54 @@ const panelOf = (card) => card.children[2]
   assert(requests.length === before, 'cancel must not re-run the explanation')
   headerOf(card).children[3].props.onClick()
   console.log('15b preset editor covers body and footer: ok')
+
+  // 16a. loading state renders the three-bar skeleton
+  let resolveSlow
+  nextResponse = new Promise(resolve => { resolveSlow = resolve })
+  selectionText = 'dsh.bundle'
+  rect = { width: 60, height: 18, top: 120, right: 300, left: 240, bottom: 138 }
+  documentEmitter.dispatch('selectionchange')
+  childrenOf(render())[0].props.onClick()
+  card = findCard(render())
+  assert(card.children[1].props['aria-busy'] === 'true', 'loading body must expose aria-busy=true')
+  const skeleton = card.children[1].children[0]
+  assert(skeleton.props.className === 'dsh-se-skeleton' && skeleton.children.length === 3, 'loading state must render 3 skeleton bars')
+  console.log('16a loading skeleton: ok')
+
+  // 16b. ready state renders inline code chips for backticks and identifiers
+  resolveSlow({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ok: true,
+      text: 'dsh.bundle 是 `package.json` 里的 `patch` 字段。',
+      model: 'deepseek-account/deepseek-flash',
+    }),
+  })
+  await waitTick()
+  card = findCard(render())
+  const codes = childrenOf(card.children[1]).filter(n => n !== null && typeof n === 'object' && n.type === 'code' && n.props.className === 'dsh-se-code')
+  assert(codes.length === 3 && codes[0].children[0] === 'dsh.bundle' && codes[1].children[0] === 'package.json' && codes[2].children[0] === 'patch',
+    'inline code chips missing or mismatched: ' + codes.length)
+  console.log('16b inline code chips: ok')
+
+  // 16c. model menu highlights only one active row (follow vs explicit override)
+  footerOf(card).children[1].props.onClick({ currentTarget: { getBoundingClientRect: () => ({ top: 300 }) } })
+  card = findCard(render())
+  let options = footerOf(card).children[2].children.filter(n => n !== null && typeof n === 'object' && n.props.className === 'dsh-se-option')
+  assert(options.filter(o => o.props['data-active'] === true).length === 1 && options[0].props['data-active'] === true,
+    'only follow row should be active when override is null')
+  nextResponse = { ok: true, status: 200, json: async () => ({ ok: true, text: 'ok', model: 'deepseek-account/deepseek-reasoner' }) }
+  options[2].props.onClick()
+  await waitTick()
+  card = findCard(render())
+  footerOf(card).children[1].props.onClick({ currentTarget: { getBoundingClientRect: () => ({ top: 300 }) } })
+  card = findCard(render())
+  options = footerOf(card).children[2].children.filter(n => n !== null && typeof n === 'object' && n.props.className === 'dsh-se-option')
+  assert(options.filter(o => o.props['data-active'] === true).length === 1 && options[0].props['data-active'] === false && options[2].props['data-active'] === true,
+    'only the chosen model row should be active after override')
+  assert(options[2].children[1] !== null && options[2].children[1].props.className === 'dsh-se-check', 'active option must render check icon')
+  headerOf(card).children[3].props.onClick()
+  console.log('16c single active model mark: ok')
   console.log('RENDER OK')
 })().catch((error) => { console.error(error); process.exitCode = 1 })

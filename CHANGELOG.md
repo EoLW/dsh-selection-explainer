@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.0 - 2026-12-04
+
+- Refined Micro-Lexicon card polish: widened card to 380px with 12/15/11 padding, 10px gap, and a solid `1px border-l4` frame so boundaries stay crisp on light and dark surfaces.
+- Added an inset `1px border-l2` divider under the header, upgraded the title to 14px strong typography, enlarged header icon buttons to 24px with `1.75` strokes and ghost-active backgrounds, and upgraded the full-quote tooltip to `radius-md` + `border-l4`.
+- Body text now uses 21.5px line-height with lightweight inline code chips (`markdown-inline-code`), and the loading state renders a three-bar skeleton (`bg-skeleton`).
+- Preset editor now uses a recessed `markdown-code-block` textarea with an `l2` border and clear action hierarchy (`Restore default` / `Cancel` / primary `Save and retry`).
+- Model selector in the footer is now a `999px` bordered pill with a chevron, opening a right-aligned concentric (`12px/8px`) `border-l4` menu with a single active checkmark. Added subtle 120ms entrance motion guarded by `prefers-reduced-motion`.
+
 ## 0.9.0 - 2026-12-04
 
 - The model menu is now a floating panel anchored above its seat: opening it no

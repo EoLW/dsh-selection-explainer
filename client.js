@@ -105,71 +105,99 @@ window.__ModuleLoader__.load({
       '.dsh-se-action:focus-visible{background:var(--dsw-alias-button-floating-hover);outline:none}',
       '@media (hover:hover){.dsh-se-action:hover:not(:disabled){background:var(--dsw-alias-button-floating-hover)}}',
       '.dsh-se-fallback{position:fixed;z-index:30}',
-      /* Card: the host's floating-surface material (opaque layer, lg radius,
-         prominent elevation) plus the themed scrollbar contract. */
-      '.dsh-se-card{position:fixed;z-index:1200;box-sizing:border-box;display:flex;flex-direction:column;gap:8px;',
-      'width:min(360px,calc(100vw - 24px));padding:10px 12px 9px;border-radius:var(--dsw-radius-lg);',
-      'background:var(--dsw-alias-bg-layer-2);',
+      /* Card: floating-surface material with a solid l4 border, breathing
+         padding, and themed scrollbar contract. */
+      '.dsh-se-card{position:fixed;z-index:1200;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;',
+      'width:min(380px,calc(100vw - 24px));padding:12px 15px 11px;border-radius:var(--dsw-radius-lg);',
+      'background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l4);',
       '--dsw-elevation-stroke-color:var(--dsw-alias-border-l1);',
       '--dsh-scrollbar-thumb:var(--dsw-alias-scrollbar-bg-l2);',
       '--dsh-scrollbar-thumb-hover:var(--dsw-alias-scrollbar-hover-l2);',
       'box-shadow:var(--dsw-elevation-prominent);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}',
-      '.dsh-se-head{position:relative;display:flex;align-items:center;gap:6px;min-width:0;user-select:none}',
+      '.dsh-se-head{position:relative;display:flex;align-items:center;gap:2px;min-width:0;',
+      'padding-bottom:8px;border-bottom:1px solid var(--dsw-alias-border-l2);user-select:none}',
       '.dsh-se-head[data-pinned="true"]{cursor:grab}',
       '.dsh-se-head[data-dragging="true"]{cursor:grabbing}',
-      '.dsh-se-term{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
-      'color:var(--dsw-alias-label-primary);font-weight:600;border-radius:var(--dsw-radius-sm)}',
+      '.dsh-se-term{flex:1 1 auto;min-width:0;margin-right:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
+      'color:var(--dsw-alias-label-primary);font:var(--dsw-font-s-strong-14);font-weight:600;',
+      'letter-spacing:-0.01em;border-radius:var(--dsw-radius-xs)}',
       '.dsh-se-term:focus-visible{outline:none;background:var(--dsw-alias-interactive-bg-hover)}',
-      /* The full quote on demand: the card's own surface, capped in height,
+      /* The full quote on demand: same surface with l4 border and md radius,
          scrolling inside, flipping above the header near the viewport edge. */
-      '.dsh-se-tip{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:2;max-height:40vh;overflow:auto;',
-      'padding:8px 10px;border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);',
-      'border:1px solid var(--dsw-alias-border-l1);box-shadow:var(--dsw-elevation-prominent);',
-      'color:var(--dsw-alias-label-primary);white-space:pre-wrap;word-break:break-word;user-select:text}',
-      '.dsh-se-tip[data-side="up"]{top:auto;bottom:calc(100% + 4px)}',
-      /* Header affordances stay ghost until hover/focus/active, like the
-         composer's own model seat: three equal 22px icon buttons. */
+      '.dsh-se-tip{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:2;max-height:40vh;overflow:auto;',
+      'padding:10px 12px;border-radius:var(--dsw-radius-md);background:var(--dsw-alias-bg-layer-2);',
+      'border:1px solid var(--dsw-alias-border-l4);box-shadow:var(--dsw-elevation-prominent);',
+      'color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);white-space:pre-wrap;word-break:break-word;user-select:text}',
+      '.dsh-se-tip[data-side="up"]{top:auto;bottom:calc(100% + 6px)}',
+      /* Header affordances: three equal 24px icon buttons. */
       '.dsh-se-pin,.dsh-se-preset,.dsh-se-close{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;',
-      'width:22px;height:22px;padding:0;border:none;border-radius:var(--dsw-radius-sm);',
+      'width:24px;height:24px;padding:0;border:none;border-radius:var(--dsw-radius-sm);',
       'background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
-      '.dsh-se-model{flex:0 1 auto;max-width:60%;padding:3px 8px;border:none;border-radius:var(--dsw-radius-sm);',
-      'background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer;',
-      'white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.dsh-se-icon{display:block;width:14px;height:14px}',
-      '.dsh-se-pin:hover,.dsh-se-preset:hover,.dsh-se-close:hover,.dsh-se-model:hover,',
-      '.dsh-se-pin:focus-visible,.dsh-se-preset:focus-visible,.dsh-se-close:focus-visible,.dsh-se-model:focus-visible,',
-      '.dsh-se-preset[data-open="true"]{',
+      '.dsh-se-pin:hover,.dsh-se-preset:hover,.dsh-se-close:hover,',
+      '.dsh-se-pin:focus-visible,.dsh-se-preset:focus-visible,.dsh-se-close:focus-visible{',
       'background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);outline:none}',
-      '.dsh-se-body{min-height:72px;max-height:260px;overflow:auto;line-height:20px;white-space:pre-wrap;word-break:break-word;user-select:text}',
+      '.dsh-se-pin[data-pinned="true"],.dsh-se-preset[data-open="true"]{',
+      'background:var(--dsw-alias-button-ghost-active-fill)}',
+      '.dsh-se-pin[data-pinned="true"]:hover,.dsh-se-preset[data-open="true"]:hover{',
+      'background:var(--dsw-alias-button-ghost-active-hover)}',
+      '.dsh-se-body{min-height:72px;max-height:260px;overflow:auto;line-height:21.5px;white-space:pre-wrap;word-break:break-word;user-select:text}',
+      '.dsh-se-code{padding:1px 5px;margin:0 1px;border-radius:var(--dsw-radius-xs);',
+      'background:var(--dsw-alias-markdown-inline-code);color:var(--dsw-alias-label-primary);font:var(--dsw-font-markdown-code)}',
       '.dsh-se-loading{color:var(--dsw-alias-label-tertiary)}',
+      '.dsh-se-skeleton{display:flex;flex-direction:column;justify-content:center;gap:10px;min-height:72px}',
+      '.dsh-se-bone{height:12px;border-radius:var(--dsw-radius-xs);background:var(--dsw-alias-bg-skeleton)}',
       '.dsh-se-error{color:var(--dsw-alias-state-error-primary)}',
       '.dsh-se-detail{margin-top:4px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;white-space:pre-wrap}',
-      '.dsh-se-foot{position:relative;display:flex;align-items:center;gap:6px;min-height:22px}',
-      '.dsh-se-retry{padding:3px 9px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;',
-      'color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
-      '.dsh-se-retry:hover,.dsh-se-retry:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}',
-      '.dsh-se-foot .dsh-se-model{margin-left:auto}',
-      /* The model menu floats above its seat instead of pushing the card. */
-      '.dsh-se-picker{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:3;display:flex;flex-direction:column;',
-      'gap:2px;padding:6px;max-height:240px;overflow:auto;border:1px solid var(--dsw-alias-border-l1);',
-      'border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent)}',
-      '.dsh-se-panel{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l1);',
-      'margin-top:2px;padding-top:6px}',
-      '.dsh-se-group{margin:6px 0 2px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}',
-      '.dsh-se-option{width:100%;text-align:left;padding:5px 8px;border:none;border-radius:var(--dsw-radius-sm);',
-      'background:transparent;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer}',
+      '.dsh-se-foot{position:relative;display:flex;align-items:center;gap:6px;min-height:24px}',
+      '.dsh-se-retry{padding:2px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:transparent;',
+      'color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-strong-12);cursor:pointer}',
+      '.dsh-se-retry:hover,.dsh-se-retry:focus-visible{',
+      'background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);outline:none}',
+      '.dsh-se-model{margin-left:auto;flex:0 1 auto;display:inline-flex;align-items:center;gap:4px;max-width:74%;',
+      'padding:2px 8px 2px 10px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;',
+      'background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);cursor:pointer;overflow:hidden}',
+      '.dsh-se-model-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.dsh-se-chevron{flex:0 0 auto;display:block;width:12px;height:12px}',
+      '.dsh-se-chevron[data-open="true"]{transform:rotate(180deg)}',
+      '.dsh-se-model:hover,.dsh-se-model:focus-visible,.dsh-se-model[aria-expanded="true"]{',
+      'background:var(--dsw-alias-interactive-bg-hover);border-color:var(--dsw-alias-border-l3);color:var(--dsw-alias-label-primary);outline:none}',
+      /* Right-aligned model menu with concentric radii and solid l4 border. */
+      '.dsh-se-picker{position:absolute;right:0;bottom:calc(100% + 6px);z-index:3;display:flex;flex-direction:column;',
+      'gap:1px;padding:4px;min-width:216px;max-width:min(290px,calc(100vw - 48px));max-height:240px;overflow:auto;',
+      'border:1px solid var(--dsw-alias-border-l4);border-radius:var(--dsw-radius-md);',
+      'background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent);transform-origin:bottom right}',
+      '.dsh-se-divider{flex:0 0 auto;height:1px;margin:4px 6px 2px;background:var(--dsw-alias-border-l2)}',
+      '.dsh-se-group{padding:6px 8px 3px;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-strong-11)}',
+      '.dsh-se-option{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;box-sizing:border-box;',
+      'text-align:left;padding:5px 8px;border:none;border-radius:var(--dsw-radius-sm);',
+      'background:transparent;color:var(--dsw-alias-label-primary);font:var(--dsw-font-xxs-12);cursor:pointer}',
       '.dsh-se-option:hover,.dsh-se-option:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}',
-      '.dsh-se-option[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover);font-weight:600}',
-      '.dsh-se-panel-title{color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}',
-      '.dsh-se-textarea{box-sizing:border-box;width:100%;min-height:120px;max-height:200px;resize:vertical;padding:6px 8px;',
-      'border:1px solid var(--dsw-alias-border-l1);border-radius:var(--dsw-radius-sm);',
-      'background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}',
-      '.dsh-se-textarea:focus-visible{outline:none;border-color:var(--dsw-alias-border-l3)}',
-      '.dsh-se-panel-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-      '.dsh-se-panel-actions button{padding:3px 9px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;',
-      'color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
-      '.dsh-se-panel-actions button:hover,.dsh-se-panel-actions button:focus-visible{',
-      'background:var(--dsw-alias-interactive-bg-hover);outline:none}',
+      '.dsh-se-option[data-active="true"]{background:var(--dsw-alias-interactive-bg-hover);font-weight:500}',
+      '.dsh-se-check{flex:0 0 auto;display:block;width:14px;height:14px}',
+      '.dsh-se-panel{display:flex;flex-direction:column;gap:8px;padding-top:2px}',
+      '.dsh-se-panel-title{color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxxs-11)}',
+      '.dsh-se-textarea{box-sizing:border-box;width:100%;height:132px;resize:none;padding:8px 10px;',
+      'border:1px solid var(--dsw-alias-border-l2);border-radius:var(--dsw-radius-sm);',
+      'background:var(--dsw-alias-markdown-code-block);color:var(--dsw-alias-label-primary);font:var(--dsw-font-xs-13)}',
+      '.dsh-se-textarea:focus-visible{outline:none;border-color:var(--dsw-alias-border-selected)}',
+      '.dsh-se-panel-actions{display:flex;align-items:center;gap:6px;padding-top:2px;flex-wrap:wrap}',
+      '.dsh-se-save{order:3;padding:4px 11px;border:none;border-radius:var(--dsw-radius-sm);',
+      'background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);',
+      'font:var(--dsw-font-xxs-strong-12);cursor:pointer}',
+      '.dsh-se-save:hover,.dsh-se-save:focus-visible{background:var(--dsw-alias-button-primary-hover);outline:none}',
+      '.dsh-se-reset{order:1;margin-right:auto;margin-left:-8px;padding:4px 8px;border:none;border-radius:var(--dsw-radius-sm);',
+      'background:transparent;color:var(--dsw-alias-label-tertiary);font:var(--dsw-font-xxs-12);cursor:pointer}',
+      '.dsh-se-reset:hover,.dsh-se-reset:focus-visible{',
+      'background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-secondary);outline:none}',
+      '.dsh-se-cancel{order:2;padding:4px 10px;border:none;border-radius:var(--dsw-radius-sm);',
+      'background:transparent;color:var(--dsw-alias-label-secondary);font:var(--dsw-font-xxs-12);cursor:pointer}',
+      '.dsh-se-cancel:hover,.dsh-se-cancel:focus-visible{',
+      'background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);outline:none}',
+      '@media (prefers-reduced-motion:no-preference){',
+      '.dsh-se-pin,.dsh-se-preset,.dsh-se-close,.dsh-se-retry,.dsh-se-model,.dsh-se-save,.dsh-se-reset,.dsh-se-cancel{',
+      'transition:background-color 100ms ease,border-color 100ms ease,color 100ms ease}',
+      '.dsh-se-chevron{transition:transform 140ms ease}}',
     ].join('')
 
     /** Register the action and card styles; the disposer removes them on unload. */
@@ -195,6 +223,7 @@ window.__ModuleLoader__.load({
     /** Longest surrounding message sent to the Host. */
     const MAX_CONTEXT = 4000
     /** Card width decisions shared by placement and dragging. */
+    const CARD_WIDTH = 380
     const CARD_MARGIN = 12
     const CARD_GAP = 10
     const CARD_ESTIMATED_HEIGHT = 240
@@ -393,7 +422,7 @@ window.__ModuleLoader__.load({
 
     /** Place the card below the anchor, or above it when there is no room. */
     function place(rect) {
-      const width = Math.min(360, Math.max(240, window.innerWidth - CARD_MARGIN * 2))
+      const width = Math.min(CARD_WIDTH, Math.max(240, window.innerWidth - CARD_MARGIN * 2))
       const left = rect === null
         ? CARD_MARGIN
         : clamp(rect.left, CARD_MARGIN, Math.max(CARD_MARGIN, window.innerWidth - width - CARD_MARGIN))
@@ -433,12 +462,12 @@ window.__ModuleLoader__.load({
       const body = 'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12'
         + 'a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v3.76'
       return glyph(
-        h('path', { d: 'M12 17v5', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', fill: 'none' }),
+        h('path', { d: 'M12 17v5', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', fill: 'none' }),
         h('path', {
           d: body,
           fill: pinned ? 'currentColor' : 'none',
           stroke: 'currentColor',
-          strokeWidth: pinned ? 1 : 2,
+          strokeWidth: pinned ? 1 : 1.75,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
         }),
@@ -447,7 +476,7 @@ window.__ModuleLoader__.load({
 
     /** Sliders: the preset shapes how the question is asked. */
     function presetIcon() {
-      const stroke = { stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' }
+      const stroke = { stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round' }
       return glyph(
         h('path', { d: 'M3 6h4M11 6h10M3 12h7M14 12h7M3 18h9M16 18h5', ...stroke }),
         h('path', { d: 'M9 4v4M13 10v4M15 16v4', ...stroke }),
@@ -457,8 +486,76 @@ window.__ModuleLoader__.load({
     /** X: the conventional dismiss affordance. */
     function closeIcon() {
       return glyph(
-        h('path', { d: 'M18 6L6 18M6 6l12 12', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', fill: 'none' }),
+        h('path', { d: 'M18 6L6 18M6 6l12 12', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', fill: 'none' }),
       )
+    }
+
+    /** Small upward chevron on the model pill. */
+    function chevronIcon(open) {
+      return h('svg', {
+        className: 'dsh-se-chevron',
+        'data-open': open ? 'true' : 'false',
+        viewBox: '0 0 24 24',
+        width: 12,
+        height: 12,
+        'aria-hidden': 'true',
+        focusable: 'false',
+      }, h('path', {
+        d: 'M6 15l6-6 6 6',
+        stroke: 'currentColor',
+        strokeWidth: 1.8,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        fill: 'none',
+      }))
+    }
+
+    /** Single active checkmark inside the model menu. */
+    function checkIcon() {
+      return h('svg', {
+        className: 'dsh-se-check',
+        viewBox: '0 0 24 24',
+        width: 14,
+        height: 14,
+        'aria-hidden': 'true',
+        focusable: 'false',
+      }, h('path', {
+        d: 'M5 13l4 4L19 7',
+        stroke: 'currentColor',
+        strokeWidth: 2,
+        strokeLinecap: 'round',
+        strokeLinejoin: 'round',
+        fill: 'none',
+      }))
+    }
+
+    /** Whether motion animations are allowed by the host environment. */
+    function prefersMotion() {
+      return typeof window !== 'undefined'
+        && typeof window.matchMedia === 'function'
+        && window.matchMedia('(prefers-reduced-motion: no-preference)').matches
+    }
+
+    /** Segment inline code spans (backticked or bare technical identifiers). */
+    const INLINE_CODE_RE = /`([^`\n]+)`|(?<=^|[\s(（[【「『：:，,、])(--?[A-Za-z][A-Za-z0-9_-]{1,})|\b(0x[0-9A-Fa-f]+|[A-Za-z_$][\w$-]*(?:\.[A-Za-z_$][\w$-]+)+(?:\(\))?|[A-Za-z_$][A-Za-z0-9_$]*_[A-Za-z0-9_$]+|[A-Za-z_$][\w$]*\(\))/g
+
+    /** Render plain text with lightweight inline code chips for identifiers. */
+    function renderAnswer(text) {
+      if (typeof text !== 'string' || text === '') return text
+      const out = []
+      let last = 0
+      let key = 0
+      INLINE_CODE_RE.lastIndex = 0
+      let match
+      while ((match = INLINE_CODE_RE.exec(text)) !== null) {
+        if (match.index > last) out.push(text.slice(last, match.index))
+        const token = match[1] ?? match[2] ?? match[3]
+        out.push(h('code', { key: 'c' + key++, className: 'dsh-se-code' }, token))
+        last = match.index + match[0].length
+      }
+      if (out.length === 0) return text
+      if (last < text.length) out.push(text.slice(last))
+      return out
     }
 
     /**
@@ -486,6 +583,8 @@ window.__ModuleLoader__.load({
       const presetWasOpen = React.useRef(false)
       const nodeRef = React.useRef(null)
       const cardRef = React.useRef(null)
+      const pickerRef = React.useRef(null)
+      const skeletonRef = React.useRef(null)
       const requestRef = React.useRef(null)
       const rangeRef = React.useRef(null)
       const dragRef = React.useRef(null)
@@ -615,6 +714,41 @@ window.__ModuleLoader__.load({
         }
         presetWasOpen.current = presetOpen
       }, [presetOpen])
+
+      // Subtle 120ms entrance motion when the card opens.
+      React.useEffect(() => {
+        if (card === null || !prefersMotion()) return
+        const node = cardRef.current
+        if (node === null || typeof node.animate !== 'function') return
+        node.animate(
+          [{ opacity: 0, transform: 'translateY(4px) scale(0.985)' }, { opacity: 1, transform: 'translateY(0) scale(1)' }],
+          { duration: 120, easing: 'cubic-bezier(0.16, 1, 0.3, 1)', fill: 'both' },
+        )
+      }, [card === null])
+
+      // Subtle 120ms scale-in from bottom right when the model menu opens.
+      React.useEffect(() => {
+        if (!picker || !prefersMotion()) return
+        const node = pickerRef.current
+        if (node === null || typeof node.animate !== 'function') return
+        node.animate(
+          [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'scale(1)' }],
+          { duration: 120, easing: 'ease-out', fill: 'both' },
+        )
+      }, [picker])
+
+      // Gentle breathing pulse on the three-line skeleton while loading.
+      const isLoading = card !== null && card.status === 'loading' && !presetOpen
+      React.useEffect(() => {
+        if (!isLoading || !prefersMotion()) return
+        const node = skeletonRef.current
+        if (node === null || typeof node.animate !== 'function') return
+        const anim = node.animate(
+          [{ opacity: 1 }, { opacity: 0.45 }, { opacity: 1 }],
+          { duration: 1400, easing: 'ease-in-out', iterations: Infinity },
+        )
+        return () => { if (anim !== null && typeof anim.cancel === 'function') anim.cancel() }
+      }, [isLoading])
 
       /** Drop the card and abandon any in-flight request. */
       function closeCard() {
@@ -840,7 +974,7 @@ window.__ModuleLoader__.load({
         const drag = dragRef.current
         if (drag === null || drag.id !== event.pointerId) return
         const node = cardRef.current
-        const width = node === null ? 360 : node.offsetWidth
+        const width = node === null ? CARD_WIDTH : node.offsetWidth
         const height = node === null ? 160 : node.offsetHeight
         const left = clamp(drag.left + (event.clientX - drag.startX), 8, Math.max(8, window.innerWidth - width - 8))
         const top = clamp(drag.top + (event.clientY - drag.startY), 8, Math.max(8, window.innerHeight - height - 8))
@@ -875,7 +1009,7 @@ window.__ModuleLoader__.load({
         const active = override ?? models.current
         const position = pinned && windowState.left !== null && windowState.top !== null
           ? {
-            left: clamp(windowState.left, 8, Math.max(8, window.innerWidth - 360 - 8)) + 'px',
+            left: clamp(windowState.left, 8, Math.max(8, window.innerWidth - CARD_WIDTH - 8)) + 'px',
             top: clamp(windowState.top, 8, Math.max(8, window.innerHeight - 160 - 8)) + 'px',
           }
           : place(anchor)
@@ -933,37 +1067,52 @@ window.__ModuleLoader__.load({
         tipNode,
         )
         const hidden = presetOpen ? { display: 'none' } : undefined
+        const answerNodes = card.status === 'ready' ? renderAnswer(card.answer) : null
         const body = card.status === 'loading'
-          ? h('div', { className: 'dsh-se-body dsh-se-loading', style: hidden }, t('panel.loading'))
+          ? h('div', {
+            className: 'dsh-se-body dsh-se-loading',
+            style: hidden,
+            'aria-busy': 'true',
+            'aria-label': t('panel.loading'),
+          }, h('div', { ref: skeletonRef, className: 'dsh-se-skeleton' },
+            h('div', { className: 'dsh-se-bone', style: { width: '92%' } }),
+            h('div', { className: 'dsh-se-bone', style: { width: '78%' } }),
+            h('div', { className: 'dsh-se-bone', style: { width: '54%' } }),
+          ))
           : card.status === 'error'
             ? h('div', { className: 'dsh-se-body dsh-se-error', style: hidden },
               h('div', null, t('panel.error')),
               h('div', { className: 'dsh-se-detail' }, card.error))
-            : h('div', { className: 'dsh-se-body', style: hidden }, card.answer)
+            : h('div', { className: 'dsh-se-body', style: hidden },
+              ...(Array.isArray(answerNodes) ? answerNodes : [answerNodes]))
         let pickerNode = null
         if (picker) {
-          const rows = [h('button', {
-            key: 'follow',
-            type: 'button',
-            className: 'dsh-se-option',
-            'data-active': override === null,
-            onClick: () => { chooseModel(null) },
-          }, t('panel.follow'))]
+          const followActive = override === null
+          const rows = [
+            h('button', {
+              key: 'follow',
+              type: 'button',
+              className: 'dsh-se-option',
+              'data-active': followActive,
+              onClick: () => { chooseModel(null) },
+            }, h('span', null, t('panel.follow')), followActive ? checkIcon() : null),
+            h('div', { key: 'divider', className: 'dsh-se-divider', role: 'separator' }),
+          ]
           for (const group of models.groups) {
             rows.push(h('div', { key: 'g:' + group.id, className: 'dsh-se-group' }, group.name || group.id))
             for (const model of group.models) {
-              const isActive = active !== null && active !== undefined
-                && active.provider === group.id && active.model === model.id
+              const isActive = override !== null
+                && override.provider === group.id && override.model === model.id
               rows.push(h('button', {
                 key: group.id + '/' + model.id,
                 type: 'button',
                 className: 'dsh-se-option',
                 'data-active': isActive,
                 onClick: () => { chooseModel({ provider: group.id, model: model.id }) },
-              }, model.name || model.id))
+              }, h('span', null, model.name || model.id), isActive ? checkIcon() : null))
             }
           }
-          pickerNode = h('div', { className: 'dsh-se-picker', style: { maxHeight: pickerMax + 'px' } }, rows)
+          pickerNode = h('div', { ref: pickerRef, className: 'dsh-se-picker', style: { maxHeight: pickerMax + 'px' } }, ...rows)
         }
         const footer = h('div', { className: 'dsh-se-foot', style: hidden },
           card.status === 'error'
@@ -975,7 +1124,7 @@ window.__ModuleLoader__.load({
             title: t('panel.pickerTitle'),
             'aria-expanded': picker,
             onClick: togglePicker,
-          }, modelName(models, active, t)),
+          }, h('span', { className: 'dsh-se-model-label' }, modelName(models, active, t)), chevronIcon(picker)),
           pickerNode,
         )
         let panelNode = null
@@ -992,9 +1141,9 @@ window.__ModuleLoader__.load({
               onChange: event => { setPresetDraft(event.target.value) },
             }),
             h('div', { className: 'dsh-se-panel-actions' },
-              h('button', { type: 'button', onClick: savePreset }, t('preset.save')),
-              h('button', { type: 'button', onClick: resetPreset }, t('preset.reset')),
-              h('button', { type: 'button', onClick: cancelPreset }, t('preset.cancel')),
+              h('button', { type: 'button', className: 'dsh-se-save', onClick: savePreset }, t('preset.save')),
+              h('button', { type: 'button', className: 'dsh-se-reset', onClick: resetPreset }, t('preset.reset')),
+              h('button', { type: 'button', className: 'dsh-se-cancel', onClick: cancelPreset }, t('preset.cancel')),
             ),
           )
         }
