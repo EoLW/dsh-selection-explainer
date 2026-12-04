@@ -7,7 +7,8 @@
 - 一个功能一个目录：`.scratch/<feature-slug>/`
 - 规格文件：`.scratch/<feature-slug>/spec.md`
 - 实现类 issue 一票一文件：`.scratch/<feature-slug>/issues/<NN>-<slug>.md`，从 `01` 编号，不合并成单一 tickets 文件
-- 状态写在 issue 文件顶部的 `Status:` 行（本仓库未安装 `triage` skill，取值由你或相关技能约定）
+- 状态写在 issue 文件顶部的 `Status:` 行；类别写在 `Category:` 行（`bug` / `enhancement`）
+- 分诊按 `.agents/skills/triage/` 的 `/triage` 技能走：角色名就是 `Status:` 的字面值，一个 issue 恰好一条状态 + 一条类别
 - 讨论与历史追加到文件末尾的 `## Comments` 标题下
 
 ## 当技能说「发布到 issue tracker」
