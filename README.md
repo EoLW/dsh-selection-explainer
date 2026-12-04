@@ -1,6 +1,8 @@
 # dsh-selection-explainer
 
 > 选中文本，就地解释。不发消息，不写会话。
+>
+> *Small and light: select any text and a card explains it in place — terms, commands, arguments and error codes read in context, with no message sent and nothing written to the session.*
 
 [![ci](https://github.com/EoLW/dsh-selection-explainer/actions/workflows/ci.yml/badge.svg)](https://github.com/EoLW/dsh-selection-explainer/actions/workflows/ci.yml)
 
