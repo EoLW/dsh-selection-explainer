@@ -1,6 +1,6 @@
 {
   "name": "dsh-selection-explainer",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Explain a selected term in a small card, without sending a message to the conversation",
   "license": "MIT",
   "author": "chenyuanxin",

@@ -40,8 +40,8 @@ window.__ModuleLoader__.load({
       'panel.preset': '预设',
       'preset.title': '提问预设（只影响解释，保存在本机）',
       'preset.save': '保存并重试',
+      'preset.cancel': '取消',
       'preset.reset': '恢复默认',
-      'preset.hint': '这是发给模型的系统提示，可自由改写；留空保存等同于恢复默认。',
       'preset.default': '你是术语讲解助手。用户会给你一段选中的文本，以及它所在消息的上下文。只解释选中内容里出现的英文术语、缩写、技术名词、命令、报错码或标识符，面向新手，用简体中文回答：先用一句话说明它是什么、在这里指什么；若有英文全称或展开说法就补上；再结合上下文说明它为什么出现在这里。全文不超过 200 字。只输出纯文本，不要 Markdown 标题、列表或代码块，不要复述原文。',
     }
 
@@ -64,8 +64,8 @@ window.__ModuleLoader__.load({
       'panel.preset': 'Preset',
       'preset.title': 'Prompt preset (explanations only, stored on this device)',
       'preset.save': 'Save and retry',
+      'preset.cancel': 'Cancel',
       'preset.reset': 'Restore default',
-      'preset.hint': 'This system prompt is sent with each explanation; edit it freely. Saving an empty prompt restores the default.',
       'preset.default': 'You explain terms. You receive a selected snippet and the message it came from. Explain only the English term, acronym, technical word, command, error code, or identifier inside the selection, for a newcomer, in English: one sentence on what it is and what it means here; expand the acronym or full name when it has one; then say why it appears in this context. Keep the whole answer under 150 words. Return plain text only, with no Markdown headings, lists, or code blocks, and do not repeat the original text.',
     }
 
@@ -88,8 +88,8 @@ window.__ModuleLoader__.load({
       'panel.preset': 'プリセット',
       'preset.title': '質問プリセット（解説のみ・この端末に保存）',
       'preset.save': '保存して再実行',
+      'preset.cancel': 'キャンセル',
       'preset.reset': '既定に戻す',
-      'preset.hint': 'モデルへ送るシステムプロンプトです。自由に書き換えられます。空で保存すると既定に戻ります。',
       'preset.default': 'あなたは用語解説の助手です。ユーザーは選択したテキストと、そのメッセージの文脈を渡します。選択範囲に含まれる英語の用語・略語・技術用語・コマンド・エラーコード・識別子だけを、初心者向けに日本語で解説してください：まず一文でそれが何で、ここでは何を指すのかを示す；英語の正式名称や展開があれば補う；次に文脈上なぜ出てくるのかを説明する。全体で 200 字以内。プレーンテキストのみを出力し、Markdown の見出し・箇条書き・コードブロックは使わず、原文を繰り返さないでください。',
     }
 
@@ -140,19 +140,21 @@ window.__ModuleLoader__.load({
       '.dsh-se-pin:focus-visible,.dsh-se-preset:focus-visible,.dsh-se-close:focus-visible,.dsh-se-model:focus-visible,',
       '.dsh-se-preset[data-open="true"]{',
       'background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary);outline:none}',
-      '.dsh-se-body{max-height:260px;overflow:auto;line-height:20px;white-space:pre-wrap;word-break:break-word;user-select:text}',
+      '.dsh-se-body{min-height:72px;max-height:260px;overflow:auto;line-height:20px;white-space:pre-wrap;word-break:break-word;user-select:text}',
       '.dsh-se-loading{color:var(--dsw-alias-label-tertiary)}',
       '.dsh-se-error{color:var(--dsw-alias-state-error-primary)}',
       '.dsh-se-detail{margin-top:4px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px;white-space:pre-wrap}',
-      '.dsh-se-foot{display:flex;align-items:center;gap:6px;min-height:22px}',
+      '.dsh-se-foot{position:relative;display:flex;align-items:center;gap:6px;min-height:22px}',
       '.dsh-se-retry{padding:3px 9px;border:none;border-radius:var(--dsw-radius-sm);background:transparent;',
       'color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
       '.dsh-se-retry:hover,.dsh-se-retry:focus-visible{background:var(--dsw-alias-interactive-bg-hover);outline:none}',
       '.dsh-se-foot .dsh-se-model{margin-left:auto}',
-      '.dsh-se-picker,.dsh-se-panel{display:flex;flex-direction:column;gap:2px;border-top:1px solid var(--dsw-alias-border-l1);',
+      /* The model menu floats above its seat instead of pushing the card. */
+      '.dsh-se-picker{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:3;display:flex;flex-direction:column;',
+      'gap:2px;padding:6px;max-height:240px;overflow:auto;border:1px solid var(--dsw-alias-border-l1);',
+      'border-radius:var(--dsw-radius-sm);background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent)}',
+      '.dsh-se-panel{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l1);',
       'margin-top:2px;padding-top:6px}',
-      '.dsh-se-picker{max-height:220px;overflow:auto}',
-      '.dsh-se-panel{gap:6px}',
       '.dsh-se-group{margin:6px 0 2px;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}',
       '.dsh-se-option{width:100%;text-align:left;padding:5px 8px;border:none;border-radius:var(--dsw-radius-sm);',
       'background:transparent;color:var(--dsw-alias-label-primary);font:inherit;cursor:pointer}',
@@ -168,7 +170,6 @@ window.__ModuleLoader__.load({
       'color:var(--dsw-alias-label-secondary);font:inherit;cursor:pointer}',
       '.dsh-se-panel-actions button:hover,.dsh-se-panel-actions button:focus-visible{',
       'background:var(--dsw-alias-interactive-bg-hover);outline:none}',
-      '.dsh-se-hint{flex:1 1 100%;color:var(--dsw-alias-label-tertiary);font-size:11px;line-height:16px}',
     ].join('')
 
     /** Register the action and card styles; the disposer removes them on unload. */
@@ -478,7 +479,11 @@ window.__ModuleLoader__.load({
       const [presetOpen, setPresetOpen] = React.useState(false)
       const [presetDraft, setPresetDraft] = React.useState('')
       const [picker, setPicker] = React.useState(false)
+      const [pickerMax, setPickerMax] = React.useState(240)
       const [tip, setTip] = React.useState(null)
+      const presetBtnRef = React.useRef(null)
+      const textareaRef = React.useRef(null)
+      const presetWasOpen = React.useRef(false)
       const nodeRef = React.useRef(null)
       const cardRef = React.useRef(null)
       const requestRef = React.useRef(null)
@@ -576,7 +581,15 @@ window.__ModuleLoader__.load({
         }
         const onDown = (event) => {
           const node = cardRef.current
-          if (node !== null && event.target instanceof Node && node.contains(event.target)) return
+          const target = event.target
+          const closest = target !== null && typeof target.closest === 'function' ? target.closest.bind(target) : null
+          if (node !== null && target instanceof Node && node.contains(target)) {
+            // A press inside the card dismisses an open overlay, never the card.
+            if (closest !== null && closest('.dsh-se-model, .dsh-se-preset') !== null) return
+            if (picker && (closest === null || closest('.dsh-se-picker') === null)) { setPicker(false); return }
+            if (presetOpen && (closest === null || closest('.dsh-se-panel') === null)) { setPresetOpen(false); return }
+            return
+          }
           if (pinnedRef.current) return
           closeCard()
         }
@@ -590,6 +603,18 @@ window.__ModuleLoader__.load({
           document.removeEventListener('pointerdown', onDown, true)
         }
       }, [card === null, picker, presetOpen, tip !== null])
+
+      // Move focus into the editor when it opens and back to its trigger after.
+      React.useEffect(() => {
+        if (presetOpen) {
+          const node = textareaRef.current
+          if (node !== null && typeof node.focus === 'function') node.focus()
+        } else if (presetWasOpen.current) {
+          const node = presetBtnRef.current
+          if (node !== null && typeof node.focus === 'function') node.focus()
+        }
+        presetWasOpen.current = presetOpen
+      }, [presetOpen])
 
       /** Drop the card and abandon any in-flight request. */
       function closeCard() {
@@ -685,8 +710,22 @@ window.__ModuleLoader__.load({
         if (card !== null) retry(next)
       }
 
+      /** Open or close the model menu, clamped to the room above the seat. */
+      function togglePicker(event) {
+        setTip(null)
+        if (picker) { setPicker(false); return }
+        const node = event === null || event === undefined ? null : (event.currentTarget ?? event.target)
+        const box = node !== null && typeof node.getBoundingClientRect === 'function'
+          ? node.getBoundingClientRect() : null
+        if (box !== null && box.top !== undefined) {
+          setPickerMax(Math.max(140, Math.min(240, box.top - 8)))
+        }
+        setPicker(true)
+      }
+
       /** Open the prompt preset editor with the effective prompt. */
       function openPreset() {
+        setTip(null)
         setPresetDraft(preset === null ? t('preset.default') : preset)
         setPresetOpen(true)
         setPicker(false)
@@ -702,6 +741,12 @@ window.__ModuleLoader__.load({
         setPreset(next)
         setPresetOpen(false)
         if (card !== null) retry()
+      }
+
+      /** Close the editor and discard the draft. */
+      function cancelPreset() {
+        setPresetDraft(preset === null ? t('preset.default') : preset)
+        setPresetOpen(false)
       }
 
       /** Drop the custom prompt and re-run with the built-in one. */
@@ -869,6 +914,7 @@ window.__ModuleLoader__.load({
           onClick: () => { togglePin() },
         }, pinIcon(pinned)),
         h('button', {
+          ref: presetBtnRef,
           type: 'button',
           className: 'dsh-se-preset',
           'data-open': presetOpen ? 'true' : 'false',
@@ -886,25 +932,14 @@ window.__ModuleLoader__.load({
         }, closeIcon()),
         tipNode,
         )
+        const hidden = presetOpen ? { display: 'none' } : undefined
         const body = card.status === 'loading'
-          ? h('div', { className: 'dsh-se-body dsh-se-loading' }, t('panel.loading'))
+          ? h('div', { className: 'dsh-se-body dsh-se-loading', style: hidden }, t('panel.loading'))
           : card.status === 'error'
-            ? h('div', { className: 'dsh-se-body dsh-se-error' },
+            ? h('div', { className: 'dsh-se-body dsh-se-error', style: hidden },
               h('div', null, t('panel.error')),
               h('div', { className: 'dsh-se-detail' }, card.error))
-            : h('div', { className: 'dsh-se-body' }, card.answer)
-        const footer = h('div', { className: 'dsh-se-foot' },
-          card.status === 'error'
-            ? h('button', { type: 'button', className: 'dsh-se-retry', onClick: () => { retry() } }, t('panel.retry'))
-            : null,
-          h('button', {
-            type: 'button',
-            className: 'dsh-se-model',
-            title: t('panel.pickerTitle'),
-            'aria-expanded': picker,
-            onClick: () => { setPicker(value => !value) },
-          }, modelName(models, active, t)),
-        )
+            : h('div', { className: 'dsh-se-body', style: hidden }, card.answer)
         let pickerNode = null
         if (picker) {
           const rows = [h('button', {
@@ -928,13 +963,27 @@ window.__ModuleLoader__.load({
               }, model.name || model.id))
             }
           }
-          pickerNode = h('div', { className: 'dsh-se-picker' }, rows)
+          pickerNode = h('div', { className: 'dsh-se-picker', style: { maxHeight: pickerMax + 'px' } }, rows)
         }
+        const footer = h('div', { className: 'dsh-se-foot', style: hidden },
+          card.status === 'error'
+            ? h('button', { type: 'button', className: 'dsh-se-retry', onClick: () => { retry() } }, t('panel.retry'))
+            : null,
+          h('button', {
+            type: 'button',
+            className: 'dsh-se-model',
+            title: t('panel.pickerTitle'),
+            'aria-expanded': picker,
+            onClick: togglePicker,
+          }, modelName(models, active, t)),
+          pickerNode,
+        )
         let panelNode = null
         if (presetOpen) {
           panelNode = h('div', { className: 'dsh-se-panel' },
             h('div', { className: 'dsh-se-panel-title' }, t('preset.title')),
             h('textarea', {
+              ref: textareaRef,
               className: 'dsh-se-textarea',
               value: presetDraft,
               rows: 6,
@@ -945,7 +994,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'dsh-se-panel-actions' },
               h('button', { type: 'button', onClick: savePreset }, t('preset.save')),
               h('button', { type: 'button', onClick: resetPreset }, t('preset.reset')),
-              h('div', { className: 'dsh-se-hint' }, t('preset.hint')),
+              h('button', { type: 'button', onClick: cancelPreset }, t('preset.cancel')),
             ),
           )
         }
@@ -956,7 +1005,7 @@ window.__ModuleLoader__.load({
           'data-pinned': pinned ? 'true' : 'false',
           role: 'dialog',
           'aria-label': truncate(card.text, 48),
-        }, header, body, pickerNode, panelNode, footer)
+        }, header, body, panelNode, footer)
       }
 
       if (button === null && cardNode === null) return null

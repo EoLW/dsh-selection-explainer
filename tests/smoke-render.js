@@ -258,7 +258,6 @@ const labels = {
   'preset.title': '提问预设（只影响解释，保存在本机）',
   'preset.save': '保存并重试',
   'preset.reset': '恢复默认',
-  'preset.hint': '这是发给模型的系统提示，可自由改写。',
   'preset.default': DEFAULT_PROMPT,
 }
 const models = {
@@ -289,8 +288,8 @@ const cardTop = (card) => parseFloat(card.props.style.top)
 const cardLeft = (card) => parseFloat(card.props.style.left)
 const waitTick = () => new Promise(resolve => setImmediate(resolve))
 const headerOf = (card) => card.children[0]
-const footerOf = (card) => card.children[4]
-const panelOf = (card) => card.children[3]
+const footerOf = (card) => card.children[3]
+const panelOf = (card) => card.children[2]
 
 ;(async () => {
   // 1. selection -> action in the host surface
@@ -481,5 +480,41 @@ const panelOf = (card) => card.children[3]
   assert(headerOf(findCard(render())).children[4] === null, 'starting a drag must hide the tooltip')
   headerOf(findCard(render())).children[3].props.onClick()
   console.log('14 title tooltip: ok')
+
+  // 15. overlays: the model menu floats inside the footer; the preset editor
+  //     replaces the body and the footer while the header stays.
+  selectionText = 'winget'
+  rect = { width: 60, height: 18, top: 120, right: 300, left: 240, bottom: 138 }
+  documentEmitter.dispatch('selectionchange')
+  childrenOf(render())[0].props.onClick()
+  await waitTick()
+  card = findCard(render())
+  assert(card.children.length === 4, 'card must keep header/body/panel/footer slots')
+  const footer = footerOf(card)
+  footer.children[1].props.onClick({ currentTarget: { getBoundingClientRect: () => ({ top: 300 }) } })
+  card = findCard(render())
+  const picker = footerOf(card).children[2]
+  assert(picker !== null && picker !== undefined, 'model menu must render inside the footer')
+  assert(picker.props.className === 'dsh-se-picker', 'model menu class changed')
+  assert(picker.props.style && picker.props.style.maxHeight === '240px', 'menu height must clamp to 240px')
+  assert(card.children.length === 4, 'the menu must not add a card row')
+  assert(card.children[1].props.style === undefined, 'body must stay visible under the menu')
+  console.log('15a model menu floats in the footer: ok')
+
+  headerOf(card).children[2].props.onClick()
+  card = findCard(render())
+  assert(panelOf(card) !== null, 'preset editor did not open')
+  assert(card.children[1].props.style.display === 'none', 'body must hide under the editor')
+  assert(card.children[3].props.style.display === 'none', 'footer must hide under the editor')
+  const actions = panelOf(card).children[2]
+  assert(actions.children.length === 3, 'editor needs save/reset/cancel')
+  const before = requests.length
+  actions.children[2].props.onClick()
+  card = findCard(render())
+  assert(panelOf(card) === null, 'cancel must close the editor')
+  assert(card.children[1].props.style === undefined, 'body must come back after cancel')
+  assert(requests.length === before, 'cancel must not re-run the explanation')
+  headerOf(card).children[3].props.onClick()
+  console.log('15b preset editor covers body and footer: ok')
   console.log('RENDER OK')
 })().catch((error) => { console.error(error); process.exitCode = 1 })

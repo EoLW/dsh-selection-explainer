@@ -203,3 +203,4 @@ function reply(status, value) {
 ## Delta
 
 - 2026-12-04 — **[卡片 chrome 改版（0.8.0）](.scratch/ui-refresh/spec.md)**：标题保持一行并新增全文提示、右上角 图钉/滑块/X、图钉两态改字形、删除复制、模型沉到脚注右端。本文件的 SC5 / SC7 / SC8 由该 delta 改写，其余判据不变。
+- 2026-12-04 — **[卡片浮层化（0.9.0）](.scratch/card-overlays/spec.md)**：模型菜单改为浮层、预设编辑器接管卡片、正文加 72px 最小高度。SC7 / SC8 再次改写。

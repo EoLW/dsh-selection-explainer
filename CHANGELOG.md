@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 - 2026-12-04
+
+- The model menu is now a floating panel anchored above its seat: opening it no
+  longer pushes the card taller or moves the footer.
+- The prompt editor takes the card over: body and footer step aside while the
+  header stays, the card grows to fit the editor, and a Cancel button discards
+  the draft. Focus moves into the textarea and returns to the preset button.
+- The body keeps a three-line floor (72px), so the loading and error states no
+  longer collapse the card.
+
 ## 0.8.0 - 2026-12-04
 
 - Card chrome refresh: the title keeps one line and shows the full quote on
