@@ -183,6 +183,8 @@ git push origin main --tags
 
 workflow 会先校验 tag 与 `package.json` 版本一致，再跑四个测试套件，最后 `npm publish --provenance`。
 
+完整链路（一次性配置、发布后核对、状态机与常见错误）见 [docs/RELEASING.md](docs/RELEASING.md)。
+
 本地应急发布要显式关掉 provenance（它只能在受支持的 CI 里生成）：
 
 ```bash
