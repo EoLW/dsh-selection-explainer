@@ -16,9 +16,10 @@
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
+    "dsh-bundle",
     "explain",
     "selection",
-    "translation"
+    "terminology"
   ],
   "engines": {
     "dsh": ">=0.2.2-rc.3"
@@ -39,9 +40,13 @@
     "README.md",
     "SPEC.md",
     "CHANGELOG.md",
-    "tests"
+    "tests/*.js",
+    "tests/package.json"
   ],
   "icon": "./icon.svg",
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
