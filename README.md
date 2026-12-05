@@ -170,6 +170,8 @@ node tests/explain-host.js
 
 ### 发布（维护者）
 
+**已发布的版本不可覆盖**：任何改动发出去之前必须先 bump 版本，否则一定撞 `EPUBLISHCONFLICT`。
+
 打 tag 触发 `.github/workflows/release.yml`：GitHub Actions 用 OIDC 走 npm trusted publishing，**不需要 token 或 OTP**，并附带 provenance 证明。
 
 ```bash
