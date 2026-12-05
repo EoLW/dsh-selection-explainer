@@ -166,7 +166,26 @@ node tests/explain-host.js
 
 ### 版本
 
-当前 **0.10.0**。行为变更走 delta spec：`.scratch/ui-refresh/spec.md`（0.8.0 卡片改版）、`.scratch/card-overlays/spec.md`（0.9.0 浮层化）、`.scratch/card-polish/spec.md`（0.10.0 精装改版）。
+当前 **0.10.0**，已发布到 npm（[`dsh-selection-explainer`](https://www.npmjs.com/package/dsh-selection-explainer)）。行为变更走 delta spec：`.scratch/ui-refresh/spec.md`（0.8.0 卡片改版）、`.scratch/card-overlays/spec.md`（0.9.0 浮层化）、`.scratch/card-polish/spec.md`（0.10.0 精装改版）。
+
+### 发布（维护者）
+
+打 tag 触发 `.github/workflows/release.yml`：GitHub Actions 用 OIDC 走 npm trusted publishing，**不需要 token 或 OTP**，并附带 provenance 证明。
+
+```bash
+npm version patch --no-git-tag-version   # 或 minor / major
+git commit -am "chore: release x.y.z"
+git tag vx.y.z
+git push origin main --tags
+```
+
+workflow 会先校验 tag 与 `package.json` 版本一致，再跑四个测试套件，最后 `npm publish --provenance`。
+
+本地应急发布要显式关掉 provenance（它只能在受支持的 CI 里生成）：
+
+```bash
+npm publish --provenance=false
+```
 
 ## 许可证
 

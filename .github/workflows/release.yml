@@ -1,0 +1,51 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    name: publish to npm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          registry-url: 'https://registry.npmjs.org'
+
+      # Trusted publishing (OIDC) needs an npm that supports it.
+      - name: Use a release-capable npm
+        run: npm install -g npm@latest
+
+      - name: Tag must match package.json
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg="$(node -p "require('./package.json').version")"
+          if [ "$tag" != "$pkg" ]; then
+            echo "tag v$tag does not match package.json $pkg" >&2
+            exit 1
+          fi
+
+      - name: Behaviour regression
+        run: node tests/smoke-render.js client.js
+
+      - name: Design spec assertions
+        run: node tests/verify-spec.js client.js
+
+      - name: Host logic
+        run: node tests/explain-host.js
+
+      - name: CSS cascade audit
+        run: node tests/audit-cascade.js
+
+      # No NODE_AUTH_TOKEN: npm exchanges the workflow's OIDC token for a
+      # short-lived credential, and attaches the provenance attestation.
+      - name: Publish
+        run: npm publish --provenance --access public
