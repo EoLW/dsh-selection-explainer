@@ -80,6 +80,14 @@ if (unreleased > 0) {
   findings.push('CHANGELOG.md:' + headings[unreleased].at + ' "## Unreleased" must come before released versions')
 }
 
+// The README install line is the command users copy; it carries the package
+// name, so a rename must reach it too.
+const readme = fs.readFileSync(path.join(repo, 'README.md'), 'utf8')
+const installLine = 'dsh plugin --profile web add ' + pkg.name
+if (!readme.includes(installLine)) {
+  findings.push('README.md: missing install command "' + installLine + '"')
+}
+
 for (const finding of findings) console.log('FAIL  ' + finding)
 console.log('files scanned: ' + walk(repo, []).length + ', findings: ' + findings.length)
 console.log(findings.length === 0 ? 'REPO OK' : 'REPO FAILED')

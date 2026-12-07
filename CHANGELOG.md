@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- `npm test` now guards the self-hosted market index (`tests/audit-market-index.js`): format-1 shape, declared categories/labels, and an exact version match with `package.json`.
+- `tests/audit-repo.js` also asserts that `README.md` carries the `dsh plugin --profile web add <name>` install command.
+- Distribution knowledge moves into tracked files: `docs/DISTRIBUTION.md` (channel entries and submission ids) and `scripts/promo/check-listings.mjs` (status radar); `.local/` keeps only volatile notes.
+
 ## 0.10.3 - 2026-12-08
 
 - Plugin-card copy now names the capability up front: a floating card next to the selection, pin and drag, a per-card prompt preset and explaining model, and that nothing is sent or written to the session (`locale/en.json`, `locale/zh.json`).

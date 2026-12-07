@@ -26,12 +26,14 @@ npm version patch --no-git-tag-version
 # 2) 写 CHANGELOG.md（版本号与 package.json 一致）
 #    然后提交
 git add package.json CHANGELOG.md
-git commit -m "chore: release 0.10.2"
+git commit -m "chore: release <version>"
 
 # 3) 打 tag 并推送——这一步触发发布
-git tag v0.10.2
+git tag v<version>
 git push origin main --tags
 ```
+
+展示面在发布时冻结：npm 页面与已装用户的插件卡片渲染的是发布那一刻的 `README.md`、`locale/*.json` 和 `screenshots.json`。只改这些展示文本，也要走一次发版才会出现在 npm 页和已装用户的卡片上。
 
 ## 2. CI 做了什么
 
