@@ -142,7 +142,7 @@ dsh plugin --profile web add dsh-selection-explainer
 
 脚本在 `tests/`（随包分发；`tests/package.json` 固定为 CommonJS，因为包根是 ESM）：
 
-- `smoke-render.js` — 18 项行为回归（选区、开卡、跟随、滚出关闭、固定、拖动、持久化、预设、只读、独立胶囊、标题提示、浮层、骨架屏与行内代码）
+- `smoke-render.js` — 20 项行为回归（选区、开卡、跟随、滚出关闭、固定、拖动、持久化、预设、只读、独立胶囊、标题提示、浮层、骨架屏与行内代码）
 - `verify-spec.js` — 38 条设计规格断言
 - `audit-cascade.js` — CSS 级联审计（重复声明、意外覆盖）
 - `explain-host.js` — Host 侧 29 项（五种错误码、四项上限、提示词装配）
