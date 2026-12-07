@@ -12,6 +12,16 @@
 
 在 DSH 的对话里选中一段文字，点浮层里的「解释」，旁边弹出小卡片，结合上下文解释给你听。整个过程**不产生任何消息**，会话里什么都不会多出来，也没有缓存和历史。
 
+## English
+
+Select any text in a DSH conversation, hit **Explain** in the selection popover, and a small floating card explains it in context. The card follows the selection, closes when the selection scrolls away, can be pinned and dragged for side-by-side reading, and keeps a per-card prompt preset and explaining model. Nothing is sent to the session and nothing is written to it.
+
+```sh
+dsh plugin --profile web add dsh-selection-explainer
+```
+
+Requires DSH Desktop ≥ 0.2.2-rc.3, MIT. Every click is a real model call (it costs tokens); explanations are not logged; a message re-render can invalidate the saved selection, in which case the card closes on the next scroll sync.
+
 ## 它解决什么
 
 读中文回复时遇到英文术语、缩写、命令、错误码，通常只有三条路：另开一个对话去搜、把问题发进当前会话（污染上下文）、或者自己猜。这个插件给第四条：**选中即解释，看完即走**。
