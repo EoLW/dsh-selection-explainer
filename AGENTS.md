@@ -20,3 +20,7 @@ Issues 以本地 markdown 形式放在 `.scratch/<feature>/`。见 `docs/agents/
 - 本地应急发布必须带 `--provenance=false`（provenance 只能在 CI 生成），且同样要先 bump 版本。
 - 版本号 — `package.json`、tag `vX.Y.Z`、CHANGELOG 三者必须一致；workflow 会先校验 tag 与 `package.json` 是否相等，不一致直接失败。
 - 完整链路（一次性配置、发布后核对、Validating 状态、常见错误码）见 `docs/RELEASING.md`。
+
+## 评审
+
+代码评审按 `CODING_STANDARDS.md`；机械项由 `node tests/audit-repo.js` 覆盖，CI 会跑。

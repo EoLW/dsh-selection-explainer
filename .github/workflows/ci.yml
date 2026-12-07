@@ -26,3 +26,5 @@ jobs:
         run: node tests/explain-host.js
       - name: CSS cascade audit
         run: node tests/audit-cascade.js
+      - name: Repo audit
+        run: node tests/audit-repo.js

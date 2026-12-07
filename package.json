@@ -24,6 +24,9 @@
   "engines": {
     "dsh": ">=0.2.2-rc.3"
   },
+  "scripts": {
+    "test": "node tests/audit-repo.js && node tests/smoke-render.js client.js && node tests/verify-spec.js client.js && node tests/explain-host.js && node tests/audit-cascade.js"
+  },
   "type": "module",
   "exports": {
     ".": "./index.js",

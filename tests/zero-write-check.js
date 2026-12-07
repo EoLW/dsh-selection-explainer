@@ -9,6 +9,8 @@
 // --workspace explicitly; without it the script infers "two levels up", which
 // only works when the plugin sits inside the workspace.
 //
+// Measure at quiescence: take --save after the turn ends and immediately before
+// the click, otherwise the turn own writes invalidate the baseline.
 // The logs are multi-frame zstd, so event counts are not readable in one
 // decompress pass; byte size + SHA-256 over every log in the workspace proves
 // "nothing was written", which is the property under test.
