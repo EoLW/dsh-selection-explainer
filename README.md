@@ -5,6 +5,8 @@
 > *Small and light: select any text and a card explains it in place — terms, commands, arguments and error codes read in context, with no message sent and nothing written to the session.*
 
 [![ci](https://github.com/EoLW/dsh-selection-explainer/actions/workflows/ci.yml/badge.svg)](https://github.com/EoLW/dsh-selection-explainer/actions/workflows/ci.yml)
+[![dsh.so risk: low](https://cdn.dsh.so/badge/dsh-selection-explainer-eolw.svg)](https://www.dsh.so/zh/artifact/dsh-selection-explainer-eolw/)
+[![dsh.so install: L5](https://cdn.dsh.so/badge/install/dsh-selection-explainer-eolw@0.2.3-alpha.2.svg)](https://www.dsh.so/zh/artifact/dsh-selection-explainer-eolw/)
 
 ![卡片](docs/preview.png)
 
@@ -202,6 +204,14 @@ npm publish --provenance=false
 ## 收录声明
 
 本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+
+## 收录情况
+
+- [dsh-plugin.org](https://dsh-plugin.org/plugins/EoLW/dsh-selection-explainer) — 已审核
+- [dsh.so](https://www.dsh.so/zh/artifact/dsh-selection-explainer-eolw/) — 运行验证 L5
+- [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/EoLW/dsh-selection-explainer/) — UI Enhancements
+- [dsh.plus](https://dsh.plus/zh/plugins/dsh-selection-explainer) — 精选插件库
+- [dshfind](https://dshfind.com/en/plugins/EoLW/dsh-selection-explainer) · [dshplugin.store](https://www.dshplugin.store/plugin/EoLW/dsh-selection-explainer)
 
 ## 许可证
 
