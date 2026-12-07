@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.10.2 - 2026-12-08
+
+- Docs-only release: refreshes the README that npm renders, so `dsh plugin --profile web add dsh-selection-explainer` is documented on the package page instead of only the git-clone path.
+- README adds the dsh-plugin.org listing permission, a "where it is listed" index (dsh-plugin.org, dsh.so, awesome-dsh-plugin, dsh.plus, dshfind, dshplugin.store), and two dsh.so badges (risk: low, install: L5).
+- Adds `screenshots.json`, so marketplaces can show the four usage screenshots in order.
+- No runtime behaviour changes: `index.js` and `client.js` are untouched.
+
 ## 0.10.1 - 2026-12-05
 
 - Releases now run from a `v*` tag through `.github/workflows/release.yml`: npm trusted publishing over OIDC (no token, no OTP), with the tag checked against `package.json` before the publish step.
