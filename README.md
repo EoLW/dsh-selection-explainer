@@ -20,11 +20,19 @@
 
 前置：DSH Desktop **≥ 0.2.2-rc.3**（本插件按 0.2.2-rc.3 验证）。
 
+已发布到 npm，一条命令装好：
+
+```sh
+dsh plugin --profile web add dsh-selection-explainer
+```
+
+也可以从源码装：
+
 1. 取源码：`git clone https://github.com/EoLW/dsh-selection-explainer.git`
 2. 安装：DSH 的 **Plugins** 页面选择该目录，或 `plugin_manager install_bundle <克隆路径>`。
 3. 刷新页面（打包版 `Ctrl+R` 可能无效，重启应用最稳）。
 
-升级：`git pull` 后停用再启用（或重新 `install_bundle`）；改过 `client.js` 需要刷新页面。
+升级：`dsh plugin --profile web add dsh-selection-explainer@latest`；源码安装时 `git pull` 后停用再启用。改过 `client.js` 需要刷新页面。
 
 ## 使用
 
@@ -166,7 +174,7 @@ node tests/explain-host.js
 
 ### 版本
 
-当前 **0.10.0**，已发布到 npm（[`dsh-selection-explainer`](https://www.npmjs.com/package/dsh-selection-explainer)）。行为变更走 delta spec：`.scratch/ui-refresh/spec.md`（0.8.0 卡片改版）、`.scratch/card-overlays/spec.md`（0.9.0 浮层化）、`.scratch/card-polish/spec.md`（0.10.0 精装改版）。
+当前 **0.10.1**，已发布到 npm（[`dsh-selection-explainer`](https://www.npmjs.com/package/dsh-selection-explainer)）。行为变更走 delta spec：`.scratch/ui-refresh/spec.md`（0.8.0 卡片改版）、`.scratch/card-overlays/spec.md`（0.9.0 浮层化）、`.scratch/card-polish/spec.md`（0.10.0 精装改版）。
 
 ### 发布（维护者）
 
@@ -190,6 +198,10 @@ workflow 会先校验 tag 与 `package.json` 版本一致，再跑四个测试�
 ```bash
 npm publish --provenance=false
 ```
+
+## 收录声明
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
 
 ## 许可证
 
