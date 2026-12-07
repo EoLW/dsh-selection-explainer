@@ -1,4 +1,5 @@
-// Repo audit: bundle identity drift, private machine paths, ignored artifacts.
+// Repo audit: bundle identity drift, private machine paths, ignored artifacts,
+// CHANGELOG drift.
 //
 //   node tests/audit-repo.js
 //
@@ -62,6 +63,21 @@ const clientId = /id:\s*'([^']+)'/.exec(fs.readFileSync(path.join(repo, 'client.
 const names = [pkg.name, patchName === null ? undefined : patchName[1], clientId === null ? undefined : clientId[1]]
 if (new Set(names).size !== 1 || names.some(name => typeof name !== 'string' || name === '')) {
   findings.push('identity: package.json.name=' + names[0] + ', cordis.patch.yml name=' + names[1] + ', client.js id=' + names[2])
+}
+
+// package.json / tag / CHANGELOG must agree (AGENTS.md 发版). The release
+// workflow only checks the tag against package.json; this is the third leg.
+const headings = fs.readFileSync(path.join(repo, 'CHANGELOG.md'), 'utf8')
+  .split('\n')
+  .map((line, index) => ({ at: index + 1, name: line }))
+  .filter(entry => /^##\s+/.test(entry.name))
+  .map(entry => ({ at: entry.at, token: entry.name.replace(/^##\s+/, '').trim().split(/\s+/)[0] }))
+if (!headings.some(h => h.token === pkg.version)) {
+  findings.push('CHANGELOG.md: missing "## ' + pkg.version + '" (package.json version)')
+}
+const unreleased = headings.findIndex(h => h.token === 'Unreleased')
+if (unreleased > 0) {
+  findings.push('CHANGELOG.md:' + headings[unreleased].at + ' "## Unreleased" must come before released versions')
 }
 
 for (const finding of findings) console.log('FAIL  ' + finding)

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+## 0.10.1 - 2026-12-05
+
+- Releases now run from a `v*` tag through `.github/workflows/release.yml`: npm trusted publishing over OIDC (no token, no OTP), with the tag checked against `package.json` before the publish step.
+- The npm tarball narrows from the whole `tests` directory to `tests/*.js` plus `tests/package.json`, and `publishConfig` pins the public registry and turns on `provenance`. Keywords swap `translation` for `terminology` and add `dsh-bundle`.
+- README gains the maintainer release section and refreshed screenshots; `docs/` images are re-captured.
+- No runtime behaviour changes in this release: `index.js` and `client.js` are untouched.
+
 ## 0.10.0 - 2026-12-04
 
 - Refined Micro-Lexicon card polish: widened card to 380px with 12/15/11 padding, 10px gap, and a solid `1px border-l4` frame so boundaries stay crisp on light and dark surfaces.
@@ -27,8 +36,6 @@
   the 0.7.1 accent rule and its cascade ordering are retired.
 - The copy button is gone; select the answer text instead. The model seat
   moved to the bottom-right of the card and its menu opens upwards.
-
-## Unreleased
 
 ## 0.7.1 - 2026-11-17
 

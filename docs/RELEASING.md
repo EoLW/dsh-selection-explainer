@@ -39,7 +39,7 @@ git push origin main --tags
 
 1. `npm install -g npm@latest`（trusted publishing 需要较新的 npm）
 2. **校验 tag 与 `package.json` 版本相等**，不等直接失败
-3. 跑四个测试套件：`smoke-render` / `verify-spec` / `explain-host` / `audit-cascade`
+3. 跑 `npm test`（与本地同一入口，顺序为 `audit-repo` → `smoke-render` → `verify-spec` → `explain-host` → `audit-cascade`）
 4. `npm publish --provenance --access public`
 
 第 4 步没有任何 `NODE_AUTH_TOKEN`：npm 拿 GitHub Actions 的 OIDC 令牌换一个短期凭据，同时签 SLSA provenance 并推到 sigstore 透明日志。
@@ -76,6 +76,6 @@ npm publish --provenance=false --registry=https://registry.npmjs.org --otp=(Read
 
 ## 6. 版本号约定
 
-- `package.json`、git tag（`vX.Y.Z`）、`CHANGELOG.md` 三者必须一致，workflow 会卡前两者。
+- `package.json`、git tag（`vX.Y.Z`）、`CHANGELOG.md` 三者必须一致：workflow 卡 tag 与前两者，第三腿由 `node tests/audit-repo.js` 卡——CHANGELOG 缺当前版本条目、或 `## Unreleased` 不在最前，审计即失败。
 - 已发布版本不可修改、不可覆盖，也不能复用被删掉的版本号（如 `0.0.0-stage`）。
 - 行为变更走 delta spec（见 `AGENTS.md`），发版前确认 spec 与实现同步。
