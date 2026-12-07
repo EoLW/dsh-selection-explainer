@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.10.3 - 2026-12-08
+
+- Plugin-card copy now names the capability up front: a floating card next to the selection, pin and drag, a per-card prompt preset and explaining model, and that nothing is sent or written to the session (`locale/en.json`, `locale/zh.json`).
+- The npm page picks up the English quick-start and the custom-index-source section that landed after 0.10.2.
+- No runtime behaviour changes: `index.js` and `client.js` are untouched.
+
 ## 0.10.2 - 2026-12-08
 
 - Docs-only release: refreshes the README that npm renders, so `dsh plugin --profile web add dsh-selection-explainer` is documented on the package page instead of only the git-clone path.

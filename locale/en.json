@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Explain selection",
-    "description": "Adds an Explain action beside Quote text when you select text in a reply. It opens a small card next to the selection and answers in that card, using one auxiliary model call; nothing is written to the conversation. The card follows the conversation model by default and can use a different model for explanations only."
+    "title": "Selection explainer",
+    "description": "Select text in a conversation, click Explain in the popover, and a small card next to the selection explains terms, commands and error codes in context. The card follows the selection, can be pinned and dragged, and keeps a per-card prompt preset and explaining model. Nothing is sent to the conversation or written to it."
   }
 }
