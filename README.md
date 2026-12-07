@@ -46,6 +46,14 @@ dsh plugin --profile web add dsh-selection-explainer
 
 升级：`dsh plugin --profile web add dsh-selection-explainer@latest`；源码安装时 `git pull` 后停用再启用。改过 `client.js` 需要刷新页面。
 
+### 通过自定义索引源安装（可选）
+
+DSH 支持第三方市场索引。想以「市场」的形式浏览这个插件，可以在 **插件 → 实验性插件** 里打开 **自定义插件索引**，然后在 **发现** 标签页点 **添加索引源**，填入：
+
+```
+https://raw.githubusercontent.com/EoLW/dsh-selection-explainer/main/market/index.json
+```
+
 ## 使用
 
 ### 三步

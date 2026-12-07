@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "title": { "en": "EoLW DSH plugins", "zh": "EoLW 的 DSH 插件" },
+  "description": {
+    "en": "Plugin index for dsh-selection-explainer: explain selected text in place.",
+    "zh": "dsh-selection-explainer 的插件索引：选中文本，就地解释。"
+  },
+  "metadata": {
+    "categories": {
+      "ui": { "title": { "en": "UI & Experience", "zh": "界面与体验" } }
+    },
+    "labels": {
+      "zero-write": { "title": { "en": "Zero write", "zh": "零写入" } }
+    },
+    "sortKeys": {
+      "npm_weekly_downloads": {
+        "title": { "en": "npm weekly downloads", "zh": "npm 周下载" },
+        "order": "desc"
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsh-selection-explainer",
+      "title": { "en": "Selection Explainer", "zh": "选中即解释" },
+      "description": {
+        "en": "Select any text in a DSH conversation and a floating card explains it in context. The card follows the selection, can be pinned and dragged, and keeps a per-card prompt preset and model. Sends no message and writes nothing to the session.",
+        "zh": "选中 DSH 会话里的文字，就地弹出小卡片结合上下文解释。卡片跟随选区，可钉住拖动，支持自定义提问预设与单独选模型；不发消息、不写会话。"
+      },
+      "icon": "https://raw.githubusercontent.com/EoLW/dsh-selection-explainer/main/icon.svg",
+      "author": "EoLW",
+      "homepage": "https://github.com/EoLW/dsh-selection-explainer",
+      "repository": { "url": "https://github.com/EoLW/dsh-selection-explainer" },
+      "metadata": {
+        "category": "ui",
+        "labels": ["zero-write"],
+        "keywords": ["explain", "selection", "terminology", "context"],
+        "sortKeys": { "npm_weekly_downloads": 454 }
+      },
+      "dist-tags": { "latest": "0.10.2" },
+      "versions": [
+        {
+          "version": "0.10.2",
+          "publishTimestamp": 1796635484,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.2-rc.3" }
+        }
+      ]
+    }
+  ]
+}
