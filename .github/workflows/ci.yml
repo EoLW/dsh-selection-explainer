@@ -18,13 +18,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
-      - name: Behavior regression
-        run: node tests/smoke-render.js client.js
-      - name: Design spec assertions
-        run: node tests/verify-spec.js client.js
-      - name: Host logic
-        run: node tests/explain-host.js
-      - name: CSS cascade audit
-        run: node tests/audit-cascade.js
-      - name: Repo audit
-        run: node tests/audit-repo.js
+      - name: Test
+        run: npm test

@@ -189,7 +189,7 @@ git tag vx.y.z
 git push origin main --tags
 ```
 
-workflow 会先校验 tag 与 `package.json` 版本一致，再跑四个测试套件，最后 `npm publish --provenance`。
+workflow 会先校验 tag 与 `package.json` 版本一致，再跑 `npm test`（与本地同一入口，含 repo audit），最后 `npm publish --provenance`。
 
 完整链路（一次性配置、发布后核对、状态机与常见错误）见 [docs/RELEASING.md](docs/RELEASING.md)。
 

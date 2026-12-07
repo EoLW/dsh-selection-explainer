@@ -33,17 +33,10 @@ jobs:
             exit 1
           fi
 
-      - name: Behaviour regression
-        run: node tests/smoke-render.js client.js
-
-      - name: Design spec assertions
-        run: node tests/verify-spec.js client.js
-
-      - name: Host logic
-        run: node tests/explain-host.js
-
-      - name: CSS cascade audit
-        run: node tests/audit-cascade.js
+      # One entry point: audit-repo / smoke-render / verify-spec /
+      # explain-host / audit-cascade run in the same order as local npm test.
+      - name: Test
+        run: npm test
 
       # No NODE_AUTH_TOKEN: npm exchanges the workflow's OIDC token for a
       # short-lived credential, and attaches the provenance attestation.
